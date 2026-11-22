@@ -155,8 +155,8 @@ test-snowflake:  ## Snowflake 集成测试：真连 NZ_POWER（读 .env 里的�
 eval-dry:        ## 不调 API，只自检评测集
 	cd ai && uv run python evals/run_eval.py --week 6 --dry
 
-eval:            ## 跑评测  用法: make eval WEEK=1  （ENGINE=agent 换做法；SET=holdout 跑新题；HOLDOUT=/路径/文件.jsonl 用仓库外的题）
-	cd ai && $(QUERY_ENV) uv run python evals/run_eval.py --week $${WEEK:-1} --engine $${ENGINE:-pipeline} --set $${SET:-golden} $(if $(HOLDOUT),--file "$(abspath $(HOLDOUT))") --json ../eval-report.json
+eval:            ## 跑评测  用法: make eval WEEK=1  （ENGINE=agent 换做法；SET=holdout 跑新题；HOLDOUT=/路径/文件.jsonl 用仓库外的题；REPORT=runs/xx.json 指定报告文件，默认 eval-report.json）
+	cd ai && $(QUERY_ENV) uv run python evals/run_eval.py --week $${WEEK:-1} --engine $${ENGINE:-pipeline} --set $${SET:-golden} $(if $(HOLDOUT),--file "$(abspath $(HOLDOUT))") --json "$(abspath $(or $(REPORT),eval-report.json))"
 
 check-holdout:   ## 最终测量前自检仓库外的 holdout：格式校验 + 题目没出现在任何提示词里（不调模型）  用法: make check-holdout DOMAIN=nz_power HOLDOUT=$HOME/路径/文件.jsonl
 	@if [ -z "$(HOLDOUT)" ]; then echo '要指定 HOLDOUT=/路径/文件.jsonl（用 $$HOME，不要用 ~）'; exit 1; fi

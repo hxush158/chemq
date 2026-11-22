@@ -34,6 +34,7 @@ sys.path.insert(0, str(ROOT / "ai" / "src"))
 
 from chemq.config import settings  # noqa: E402
 from chemq.domain import domain  # noqa: E402  —— 要先改 sys.path 才能 import
+from chemq.result_text import cell_to_text  # noqa: E402
 
 GOLDEN = domain().golden_path
 HOLDOUT = domain().holdout_path
@@ -148,7 +149,9 @@ def rows_match(actual: list[dict], expected: list[dict], typed: bool = False) ->
         for i, exp in enumerate(remaining):
             ek = exp.get("k")
             ev = exp["v"]
-            key_ok = ek is None or any(str(v).strip() == ek for v in vals)
+            # 键按生成标准答案时的同一个函数转文本（golden_row 用的就是它）：NULL → ""。
+            # 原来用 str()，NULL 会变成 "None"，和标准答案对不上（11/22 nz-power 发现，holdout H009）。
+            key_ok = ek is None or any(cell_to_text(v).strip() == ek for v in vals)
             val_ok = any(num_close(v, ev, typed=typed) for v in vals)
             if key_ok and val_ok:
                 remaining.pop(i)

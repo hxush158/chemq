@@ -160,6 +160,15 @@ ChemQ 重建服务库、重算标准答案后零 diff（N001 不在那 43 行里
 
 看情况再做：英文 Router 的日级时间规则（第 2 步日级题错得多才补）；Critic 正则搬回代码。
 
+**第 3 步：最终测量（11/17 起）**
+- holdout（11/17 21:33，pipeline + DuckDB，答案文件 sha256 前缀 `1e2e121de09a`）：意图 0.65、执行 5/14、拒答 1.0、引用 0.22。
+  报告备份在 `nz-power-pipeline/eval_holdout/holdout-report-2026-11-17.json`（含题目原文，不进仓库、不外传）。
+- 重新判分（11/22，nz-power）：答案文件 6 题格式错误（单值题多了键 k；空分区行的键写成 ""，判分把 NULL 转成 "None"）。
+  只改格式、数值不变，答案文件改为 `642ae228a7ea`；不重新调用模型，用报告里保存的 SQL 在同一服务库重跑、同一套判分：执行 5/14 → 11/14，其余指标不变。README 两个分数都写。
+- 判分修复：rows_match 比对键改用 cell_to_text（和生成标准答案同一个函数，NULL → ""）。
+- holdout 暴露的问题（测量后再修，不算 holdout 分数）：说明加数值的题仍被判成纯取数（11/15 的 Router 修复没泛化）；中文问题被判成拒答（golden 没有中文题，覆盖缺口）；H002 分区平均没按 cross_node_average 算。
+- 已定（11/22）：先冻结系统，跑完 golden 3 次、Snowflake 一次、Agent 一次，再修上面的问题；Snowflake 和 Agent 只跑 golden，holdout 只测那一次。
+
 **交接（11/15 收工）**
 - 做了什么：第 1 步 golden 40 题定稿（N013 / N014 / N027 / N034 替换；电池口径按 nz-power 确认改了 N017–N019、N022），字典同步到 2026-11.5（`e739b4f`）。第 2 步基线 → 修四处根源 → 重跑：NZ golden 40/40（intent / exec / refuse / citation 全 1.0，单次运行），chem 20/20。修的是：Router 的 mixed 定义跟领域包走 + NZ 补 mixed / knowledge_lookup 示例；SQL 执行出错把报错交给模型修一次，再错拒答；缺时间范围时用整个数据覆盖范围（日期由数据决定的问题）；字典补列名说明和节点数指标（nz-power）。跨引擎比对不再把尾随 0 当差异。
 - 下一步：`make cross-check DOMAIN=nz_power DIALECT=snowflake` 和 `make review-golden DOMAIN=nz_power`（题目改过，要重跑）→ 送审表交 nz-power → 第 3 步最终测量（holdout 一次、golden 3 次、Snowflake、Agent）。

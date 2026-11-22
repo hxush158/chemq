@@ -234,3 +234,12 @@ def test_empty_case_set_is_an_error_not_a_pass(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(run_eval, "settings", lambda: SimpleNamespace(sql_dialect="test"))
     assert run_eval.main() == 2
     assert "没有题" in capsys.readouterr().err
+
+
+def test_null_key_matches_the_golden_convention():
+    """标准答案里 NULL 键写成 ""（golden_row → cell_to_text），比对时实际结果的 NULL 也要转成 ""。"""
+    expected = [{"k": "", "v": "12.50"}, {"k": "LSI", "v": "30.00"}]
+    actual = [{"zone": None, "avg": 12.5}, {"zone": "LSI", "avg": 30.0}]
+    assert rows_match(actual, expected, typed=True)
+    assert not rows_match([{"zone": "None", "avg": 12.5}, {"zone": "LSI", "avg": 30.0}],
+                          [{"k": "", "v": "12.50"}, {"k": "LSI", "v": "30.00"}], typed=True)
