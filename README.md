@@ -38,7 +38,8 @@ This is a learning project with a deliberate structure: the infrastructure is co
 |---|---|
 | ✅ Complete | Star-schema database + semantic layer, 12 months of synthetic data, SQL guard + tests, LLM client wrapper with cost accounting, evaluation harness + comparison tooling, diagnostic scripts, CI |
 | 🔨 The exercise | `router.py` · `text2sql.py` · `rag.py` · `agents.py` — reference implementations live in `ai/solutions/`, each opening with the questions the module is really about |
-| 📋 Planned | NZ electricity domain pack on the same engine (DuckDB / Snowflake), FastAPI + Streamlit on Azure Container Apps — see `docs/10-flagship-plan.md` |
+| ✅ Phase 2 | NZ electricity domain pack on the same engine, served from DuckDB and Snowflake, with a 40-question golden set and a 20-question holdout — see [Evaluation](#evaluation--nz-electricity-domain) |
+| 📋 Planned | FastAPI + Streamlit on Azure Container Apps — see `docs/10-flagship-plan.md` |
 
 `CLAUDE.md` instructs Claude Code not to write the four exercise modules — the point is to build them, not to have them.
 
@@ -95,6 +96,59 @@ Three principles run through it:
 3. **Every layer assumes the one above it has a bug.** Each constraint only works in the layer it lives in. A prompt rule is a request; a tool list or a database grant is a constraint.
 
 See [docs/01-architecture.md](docs/01-architecture.md) for the defence table, known gaps and the evaluation setup.
+
+---
+
+## Evaluation — NZ electricity domain
+
+The same engine runs a second domain pack: New Zealand wholesale electricity prices and generation (EMI data, 2026-04-01 to 2026-09-30), served from DuckDB locally and from Snowflake. Only the domain pack differs from the chemical one; the engine code is shared.
+
+### Question sets
+
+| Set | Size | Written by | Expected answers | Used for |
+|---|---|---|---|---|
+| Golden | 40: 22 numeric · 3 no-data · 6 refusal · 4 definition · 5 numeric + explanation | Drafted by Claude, reviewed by me | Reference SQL executed on DuckDB | Tuning — run as often as needed |
+| Holdout | 20: 6 numeric · 1 no-data · 4 refusal · 2 definition · 7 numeric + explanation | Me, independently | Computed from the raw EMI files in the companion data-pipeline project, not through this repo's serving layer or SQL | Measured **once**; never used for tuning; kept outside this repository |
+
+Definition and explanation questions must cite metric-dictionary entries and contain required terms.
+
+### Why the expected answers can be trusted
+
+1. **Generated, never typed.** Each golden answer is the result of a reference SQL query, so a data correction regenerates the answers instead of silently invalidating them.
+2. **Cross-engine check.** The same SQL on Snowflake: 30 of 30 identical (the 10 questions without SQL are skipped).
+3. **Independent review.** The data-pipeline side reviewed every question's method (39 confirmed, 1 corrected) and recomputed 24 numeric answers from raw files — all matched.
+4. **Holdout isolation by mechanism.** The holdout lives outside the repository and its path is git-ignored; `make check-holdout` validates the file and checks that no holdout question appears in any prompt, reporting line numbers only.
+
+### Results
+
+Numbers are compared with a typed tolerance (integers exact; 1–2 decimals within 0.01; otherwise 0.5%), rows unordered.
+
+| Run | Intent | Execution | Refusal | Citation |
+|---|---|---|---|---|
+| Golden · pipeline · DuckDB — mean of 3 runs | 0.98 | 1.00 | 1.00 | 0.93 |
+| Golden · pipeline · Snowflake | 1.00 | 1.00 | 1.00 | 1.00 |
+| Golden · agent · DuckDB | 0.70 | 0.83 | 1.00 | 0.00 ¹ |
+| **Holdout · pipeline · DuckDB (2026-11-17)** | **0.65** | **0.79 (11/14)** ² | **1.00** | **0.22 (2/9)** |
+
+A 40-question golden run costs about US$0.45–0.51 (about 1.2 ¢ per question) with p95 latency of about 10 s on DuckDB and 15 s on Snowflake; the agent run cost US$1.38.
+
+¹ **Agent citations are a known gap, not a measured weakness.** The NZ pack has no knowledge base, and the agent receives the metric dictionary as plain text with nothing it can cite, so the 9 citation questions cannot pass. On the other 31 questions the agent got 26 right (0.84); the pipeline got 31 of 31 in all three runs. The agent's 5 misses: 3 "no data" results answered as refusals, 1 full ranking returned where a single row was asked for, 1 ratio returned instead of a percentage. Each is a rule the pipeline enforces in code and the agent can only follow from its prompt.
+
+² **The holdout was re-scored once, and both scores are reported.** The first score was **5/14**. Six expected answers in the answer file were badly formatted: single-value answers carried an extra key, and one NULL key was written in a way the grader did not match. The values were not changed; only the format was corrected, by one rule applied to the whole file: an answer to a question asking for a single number has no key (8 questions, not only those that had failed), a "which node" answer keeps its key, and the NULL row lost its key. No model was called again: the SQL saved from the original run was re-executed on the same database with the same grader, giving **11/14**. Answer file sha256 prefix `1e2e121de09a` → `642ae228a7ea`. The grader now compares NULL keys exactly as golden answers are written.
+
+### What the gap says
+
+Golden is where the rules were tuned, so near-perfect golden scores are expected. The holdout is the honest number, and the gap points to three things:
+
+1. **Routing "number + explanation" questions.** Fixed for golden on 2026-11-15, it did not generalise: the holdout misses most of these questions, and even golden N038 is misrouted in 2 of 3 runs.
+2. **Language coverage.** Some holdout questions are in Chinese; the golden set had none, and the router refused them. That is a gap in how the golden set was written, not only in the model.
+3. **One cross-node average** was returned per node instead of pooled across nodes.
+
+These are being fixed after the measurement. Improvements will **not** be reported as holdout scores — the holdout has been spent; measuring them needs a new holdout set.
+
+### Data source
+
+NZ electricity data: www.emi.ea.govt.nz provided by the Electricity Authority (New Zealand), licensed under [CC BY 4.0](https://www.emi.ea.govt.nz/LegalInformation/). This repository does not redistribute the dataset (the DuckDB serving file is git-ignored); the golden answers are derived figures. The Electricity Authority does not endorse this project.
 
 ---
 

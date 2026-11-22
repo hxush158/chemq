@@ -4,6 +4,22 @@
 
 **以学习复习为目的**的 AI 应用开发训练项目，练习场景是流程工业（化工）的经营分析问数。
 
+## NZ 电力领域评测（阶段二）
+
+同一套引擎跑第二个领域包：新西兰批发电价和发电数据（EMI，2026-04-01 至 2026-09-30），本地用 DuckDB，云端用 Snowflake。
+
+| 运行 | 意图 | 执行 | 拒答 | 引用 |
+|---|---|---|---|---|
+| golden 40 题 · 固定流程 · DuckDB，3 次平均 | 0.98 | 1.00 | 1.00 | 0.93 |
+| golden · 固定流程 · Snowflake | 1.00 | 1.00 | 1.00 | 1.00 |
+| golden · Agent · DuckDB | 0.70 | 0.83 | 1.00 | 0.00（设计上无法引用） |
+| **holdout 20 题 · 固定流程 · DuckDB（只测一次）** | **0.65** | **0.79（11/14）** | **1.00** | **0.22** |
+
+holdout 首次判分为 5/14，因答案文件格式错误重新判分一次（数值未改、未重新调用模型），两个分数都公开。
+golden 是调规则用的题，接近满分在预期之内；holdout 才是真实水平。题集设计、标准答案的四道检查、重新判分的细节和差距分析见英文版 [Evaluation](README.md#evaluation--nz-electricity-domain)。
+
+数据来源：www.emi.ea.govt.nz provided by the Electricity Authority (New Zealand)，CC BY 4.0 许可。
+
 > 业务命名目前是占位符，见 `domains/chem/data/seed.yaml`。换成实际命名后 `make seed` 即可。
 
 ## 30 分钟跑起来
