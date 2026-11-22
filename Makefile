@@ -164,6 +164,17 @@ check-holdout:   ## 最终测量前自检仓库外的 holdout：格式校验 + �
 	cd ai && $(QUERY_ENV) uv run python evals/run_eval.py --week 6 --dry --file "$(abspath $(HOLDOUT))"
 	cd ai && $(QUERY_ENV) CHEMQ_HOLDOUT_FILE="$(abspath $(HOLDOUT))" uv run pytest -q tests/test_prompt_rules.py -k external_holdout
 
+docker-build:    ## 构建演示镜像（NZ 包 + DuckDB 服务库；本机原生架构，部署时 Azure 会按 amd64 重新构建）
+	@test -f domains/nz_power/data/serving.duckdb || (echo "缺少服务库：先 make duckdb-serve"; exit 1)
+	docker build --build-arg UV_VERSION=$$(uv --version | cut -d' ' -f2) -t chemq-nz:local .
+
+docker-run:      ## 本机跑演示容器，打开 http://localhost:8501（.env 只读挂进去，不进镜像；LIMIT= 设每日上限，默认 50）
+	@docker rm -f chemq-nz-demo >/dev/null 2>&1 || true   # 上一次没停掉的演示容器先删掉，免得端口被占
+	docker run --rm --name chemq-nz-demo -p 8501:8501 -v "$(CURDIR)/.env:/app/.env:ro" -e CHEMQ_DAILY_QUESTION_LIMIT=$${LIMIT:-50} chemq-nz:local
+
+docker-stop:     ## 停掉本机的演示容器
+	docker rm -f chemq-nz-demo
+
 eval-rag:        ## 检索评测：向量 / BM25 / 混合 各自的 Hit@K、Recall@K（需先 make ingest；默认 8 条，K=5 对比）
 	@mkdir -p runs
 	cd ai && uv run python evals/run_retrieval.py --k $${K:-8} --json ../runs/retrieval-k$${K:-8}.json

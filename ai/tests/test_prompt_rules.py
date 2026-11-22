@@ -94,8 +94,11 @@ def test_external_holdout_never_appears_in_prompts():
     path = os.environ.get("CHEMQ_HOLDOUT_FILE")
     if not path:
         pytest.skip("没有指定 CHEMQ_HOLDOUT_FILE（用 make check-holdout）")
+    from chemq.domain import domain as current_domain
+    demo_examples = "\n".join((current_domain().config.get("demo") or {}).get("examples") or [])
     prompts = [router.SYSTEM_ROLE, router.FEW_SHOT_EXAMPLES, system_role(settings().sql_dialect),
-               agents.SYSTEM_PROMPT, tools.DESC_RUN_SQL, kb_answer.SYSTEM_PROMPT]
+               agents.SYSTEM_PROMPT, tools.DESC_RUN_SQL, kb_answer.SYSTEM_PROMPT,
+               demo_examples]                     # 演示界面的示例问题也是公开展示的
     leaked = []
     for line_no, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), start=1):
         if line.strip():
@@ -103,3 +106,13 @@ def test_external_holdout_never_appears_in_prompts():
             if any(question in p for p in prompts):
                 leaked.append(line_no)
     assert not leaked, f"holdout 第 {leaked} 行的题目出现在提示词里"
+
+
+def test_demo_examples_are_not_golden_questions():
+    """演示界面的示例问题公开展示，不能是 golden 原题（golden 用来调规则，示例答对说明不了什么）。"""
+    from chemq.domain import load_domain
+    d = load_domain("nz_power")
+    examples = (d.config.get("demo") or {}).get("examples") or []
+    assert examples
+    golden = {json.loads(x)["question"] for x in d.golden_path.read_text(encoding="utf-8").splitlines() if x.strip()}
+    assert not set(examples) & golden

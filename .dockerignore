@@ -1,0 +1,10 @@
+# 白名单：只有下面列出的进镜像。.env、私钥、holdout、评测报告一律进不去。
+*
+!ai/pyproject.toml
+!ai/uv.lock
+!ai/src/
+!domains/nz_power/
+!scripts/start.sh
+# 评测题不进镜像：运行时用不到，也避免误把复制进来的 holdout 打包
+domains/nz_power/eval/
+**/__pycache__/

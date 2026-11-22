@@ -48,6 +48,16 @@ serving:
 # 不写 scope：NZ 数据没有按范围隔离，DuckDBEngine 收到任何 scope 都会拒绝。
 
 # 填进通用提示词模板（ai/src/chemq/prompts/en/）的空位 {{name}}。键和 domains/chem/domain.yaml 一一对应。
+# 演示界面（W4）的示例问题。公开展示，不能用 golden / holdout 原题；make check-holdout 会一起查。
+demo:
+  title: NZ electricity market — ask the data
+  examples:
+    - What was the daily average price at BEN2201 on 1 September 2026?
+    - Which fuel generated the most electricity in the South Island in July 2026?
+    - What was the average spot price across Upper North Island nodes on 3 August 2026?
+    - Is battery storage counted as electricity generation?
+    - How much electricity will Auckland use next week?
+
 prompt_slots:
   system_name: NZ electricity market analysis system
   assistant_name: NZ electricity market analysis assistant

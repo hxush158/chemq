@@ -18,9 +18,11 @@ dependencies = [
 [project.optional-dependencies]
 db    = ["psycopg[binary,pool]>=3.2", "pgvector>=0.3", "duckdb>=1.1", "snowflake-connector-python>=3.12"]   # W2 起；duckdb / snowflake 是阶段二 NZ 包的引擎
 agent = ["claude-agent-sdk>=0.2", "mcp>=1.2"]            # W4 起（Agent SDK 自带 Claude Code 程序）
-serve = ["fastapi>=0.115", "uvicorn[standard]>=0.32"]    # W5 起
+serve = ["fastapi>=0.115", "uvicorn[standard]>=0.32"]    # 阶段二 W4：部署的 API
+ui    = ["streamlit>=1.40", "httpx>=0.27"]               # 阶段二 W4：演示界面（经 HTTP 调上面的 API）
+# httpx 要显式写：以前 anthropic 会顺带装上它，现在它改依赖 httpx2，不再带 httpx（11/22 容器里报 ModuleNotFoundError）
 aws   = ["boto3[crt]>=1.41"]                             # W3 起：Titan 向量化。>=1.41+crt 才能读 aws login 的凭证
-dev   = ["pytest>=8.3", "pytest-asyncio>=0.24", "ruff>=0.7", "python-dotenv>=1.0"]
+dev   = ["pytest>=8.3", "pytest-asyncio>=0.24", "ruff>=0.7", "python-dotenv>=1.0", "httpx>=0.27"]   # httpx：FastAPI 的 TestClient 要用
 
 [project.scripts]
 chemq = "chemq.cli:main"

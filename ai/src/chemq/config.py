@@ -80,6 +80,10 @@ class Settings(BaseSettings):
     statement_timeout_ms: int = 8000
     max_rows: int = 500
 
+    # 公网演示的每日提问上限（/ask 计数，按 UTC 日期清零）。0 = 不限，只在本机开发时用。
+    # 计数在内存里：容器重启或缩到 0 再起来会清零，所以是软上限；硬上限是 Anthropic 后台的月度花费上限。
+    daily_question_limit: int = 200
+
     # --- 护栏 ---
     # 白名单（能查哪些视图 / 维度表）在领域包里：domain().allowed_relations
 

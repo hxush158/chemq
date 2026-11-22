@@ -169,11 +169,14 @@ ChemQ 重建服务库、重算标准答案后零 diff（N001 不在那 43 行里
 - holdout 暴露的问题（测量后再修，不算 holdout 分数）：说明加数值的题仍被判成纯取数（11/15 的 Router 修复没泛化）；中文问题被判成拒答（golden 没有中文题，覆盖缺口）；H002 分区平均没按 cross_node_average 算。
 - 已定（11/22）：先冻结系统，跑完 golden 3 次、Snowflake 一次、Agent 一次，再修上面的问题；Snowflake 和 Agent 只跑 golden，holdout 只测那一次。
 
-**交接（11/15 收工）**
-- 做了什么：第 1 步 golden 40 题定稿（N013 / N014 / N027 / N034 替换；电池口径按 nz-power 确认改了 N017–N019、N022），字典同步到 2026-11.5（`e739b4f`）。第 2 步基线 → 修四处根源 → 重跑：NZ golden 40/40（intent / exec / refuse / citation 全 1.0，单次运行），chem 20/20。修的是：Router 的 mixed 定义跟领域包走 + NZ 补 mixed / knowledge_lookup 示例；SQL 执行出错把报错交给模型修一次，再错拒答；缺时间范围时用整个数据覆盖范围（日期由数据决定的问题）；字典补列名说明和节点数指标（nz-power）。跨引擎比对不再把尾随 0 当差异。
-- 下一步：`make cross-check DOMAIN=nz_power DIALECT=snowflake` 和 `make review-golden DOMAIN=nz_power`（题目改过，要重跑）→ 送审表交 nz-power → 第 3 步最终测量（holdout 一次、golden 3 次、Snowflake、Agent）。
-- 口径审查（11/17）：nz-power 确认 39 题，N034 算法说明改为 19 个节点（字典 2026-11.7，`b29ff51`）；nz-power 从原始文件独立算 24 道数值题，全部和标准答案一致，N003 / N008 / N018 / N022 没有并列。
-- 已定（11/17）：Agent 路径不接指标字典（Hui 选 A）。NZ 的 Agent 没有查资料的工具，回答无法引用；最终测量照跑 40 题，结果表把 9 道引用类题（定义 4 + 数值加解释 5）单列为已知差距，可比的是其余 31 题。字典 region 的措辞冲突已在 2026-11.6（`817e607`）解决。
+**交接（11/22，W3 完成）**
+- 做了什么：最终测量完成（golden 3 次 + Snowflake + Agent，报告在 `runs/final-*.json`；holdout 11/17 一次，重新判分一次）；README 写入 NZ 评测结果、标准答案的四道检查、差距分析和 EMI 数据署名（`cb0968e`）。
+- 下一步：W4 部署和演示（见下面的 W4 设计简报，待 Hui 定）。
+- W4 已定（11/22）：部署形态 A（一个容器同时跑 FastAPI 和 Streamlit，界面经本机地址调 API；面试时说明生产会拆开）；
+  防滥用 A（完全公开 + 应用内每日提问上限 + Anthropic 后台月度花费上限 + 不用时缩到 0）；测量后的修复不放进 W4。
+  Snowflake 录屏：最终测量时没录，等 Streamlit 做好后本机连 Snowflake 录 3–4 题，目标 11/28 前。
+- 测量后再修（不算 holdout 分数）：Router 对"数值加解释"的判断不稳定（holdout 多数判错，golden N038 3 次错 2 次）；中文问题被拒答；跨节点平均没按 cross_node_average 算；Agent 的"没有数据"、"问一个答一个"、百分数。
+  另：定义题的回答会复述字典里写查询用的指示（表名、列名、"不要直接查某表"）。11/22 加的 kb_answer 第 7 条规则没起作用：开了引用后模型倾向照抄原文。根源是字典同时给两类读者用（模型写 SQL、给用户解释），要请 nz-power 把陷阱说明拆成两类字段，资料来源只取给用户看的部分。
 
 **题目分类**（golden / holdout）
 
