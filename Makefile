@@ -164,6 +164,10 @@ check-holdout:   ## 最终测量前自检仓库外的 holdout：格式校验 + �
 	cd ai && $(QUERY_ENV) uv run python evals/run_eval.py --week 6 --dry --file "$(abspath $(HOLDOUT))"
 	cd ai && $(QUERY_ENV) CHEMQ_HOLDOUT_FILE="$(abspath $(HOLDOUT))" uv run pytest -q tests/test_prompt_rules.py -k external_holdout
 
+demo-local:      ## 本机直接跑演示界面（不用 Docker）；DIALECT=snowflake 连 Snowflake（录屏用）  用法: make demo-local DOMAIN=nz_power DIALECT=snowflake
+	@docker rm -f chemq-nz-demo >/dev/null 2>&1 || true
+	cd ai && $(QUERY_ENV) CHEMQ_DAILY_QUESTION_LIMIT=0 sh -c 'uv run uvicorn chemq.api:app --host 127.0.0.1 --port 8000 & trap "kill $$!" EXIT; uv run streamlit run src/chemq/ui.py --server.headless true --browser.gatherUsageStats false'
+
 docker-build:    ## 构建演示镜像（NZ 包 + DuckDB 服务库；本机原生架构，部署时 Azure 会按 amd64 重新构建）
 	@test -f domains/nz_power/data/serving.duckdb || (echo "缺少服务库：先 make duckdb-serve"; exit 1)
 	docker build --build-arg UV_VERSION=$$(uv --version | cut -d' ' -f2) -t chemq-nz:local .

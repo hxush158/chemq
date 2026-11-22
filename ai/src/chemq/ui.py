@@ -13,10 +13,12 @@ import os
 import httpx
 import streamlit as st
 
+from chemq.config import settings
 from chemq.coverage import load_coverage
 from chemq.domain import domain
 
 API_URL = os.environ.get("CHEMQ_API_URL", "http://127.0.0.1:8000")
+ENGINES = {"duckdb": "DuckDB", "snowflake": "Snowflake", "postgres": "PostgreSQL"}
 TIMEOUT_S = 90          # 数值加解释的题要调两次模型，p95 约 15 秒，留足余量
 
 d = domain()
@@ -27,6 +29,7 @@ st.set_page_config(page_title=title, layout="wide")
 st.title(title)
 start, end = load_coverage()
 st.caption(
+    f"Engine: {ENGINES.get(settings().sql_dialect, settings().sql_dialect)} · "
     f"Data coverage: {start} to {end}. Numbers come from SQL over a semantic layer, never from the model. "
     "Data: www.emi.ea.govt.nz provided by the Electricity Authority (New Zealand), licensed under CC BY 4.0."
 )
