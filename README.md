@@ -1,101 +1,87 @@
 # ChemQ
 
-**Natural-language analytics over process-industry operations data — a project for learning and reviewing AI application engineering.**
+**Ask New Zealand electricity market data in plain English — an AI analytics engine with honest, measured accuracy.**
 
-The design is a desensitised rebuild of an AI analytics service I delivered for a chemical manufacturer in China; all data, names and client details are synthetic.
+The design is a desensitised rebuild of an AI analytics service I delivered for a chemical manufacturer in China; all data, names and client details in the chemical domain are synthetic.
 
-A "ask your data" system for a chemical plant: someone types *"which sales region had the worst cash collection last month?"* and gets a number they can defend in a management meeting. The hard part is not generating SQL. It is making the answer **trustworthy** — correct metric definitions, no invented numbers, enforced data permissions, and a measurable accuracy figure you can put in front of a client.
+**Live demo:** [chemq-nz-demo on Azure Container Apps](https://chemq-nz-demo.delightfulbush-afe1c1f4.australiaeast.azurecontainerapps.io/) — ask about New Zealand wholesale electricity prices and generation. The first request after a quiet period takes 10–30 seconds while the container starts. The demo has a daily question limit.
 
-> 🇨🇳 中文版说明见 [README.zh.md](README.zh.md)。Code comments are in Chinese — this was built as a personal learning project.
+![Asking the live demo about Upper North Island prices: the answer, the 33-node unweighted-average result, a note that it is not a market price, the cited dictionary entries and the SQL that produced the numbers](docs/images/demo.gif)
+
+One engine, two domains. The same code answers questions about a chemical plant (synthetic data, PostgreSQL) and about the New Zealand electricity market (real EMI data, DuckDB and Snowflake); only the *domain pack* changes. The hard part is not generating SQL. It is making the answer **trustworthy**: correct metric definitions, no invented numbers, enforced data permissions, and an accuracy figure measured honestly enough to show a client.
+
+> 🇨🇳 中文版说明见 [README.zh.md](README.zh.md)。Code comments are in Chinese — this started as a personal learning project.
+
+---
+
+## At a glance
+
+| | |
+|---|---|
+| Domains | Chemical manufacturing (synthetic, PostgreSQL) · NZ electricity market (EMI data, DuckDB and Snowflake) |
+| Answering engines | Fixed pipeline (the production path) · Claude Agent SDK analyst with the same tools |
+| NZ evaluation | Golden set (40 questions, used for tuning): execution accuracy 1.00 over 3 runs · Holdout (20 questions, measured once): 0.79 — [details](#evaluation--nz-electricity-domain) |
+| Deployment | FastAPI + Streamlit in one container on Azure Container Apps, image built in the cloud and tagged with the commit id |
+| Stack | Python · Anthropic API (Haiku router, Sonnet text-to-SQL) · sqlglot · PostgreSQL + pgvector · DuckDB · Snowflake · Bedrock Titan embeddings · FastAPI · Streamlit · Docker · Azure |
 
 ---
 
 ## What this repository demonstrates
 
-**A semantic layer, not raw-table access.** Metric definitions live in SQL views (`domains/chem/data/03_semantic_views.sql`) and a machine-readable dictionary (`domains/chem/metric_dictionary.yaml`). The model may query the views and nothing else. "Output" means *qualified output excluding rework*; unit energy consumption is `Σ(consumption × coal-equivalent coefficient) / qualified output` with the coefficient read from a dimension table, never hard-coded. In enterprise Text-to-SQL, wrong *definitions* cost more than wrong *syntax* — and they are much harder to notice.
+**One engine, many domains.** Everything domain-specific lives in a domain pack under `domains/<id>/`: the metric dictionary, the allowed views, the semantic catalog (generated from the database), router examples, prompt wording and the evaluation sets. The engine in `ai/src/chemq/` contains no domain content; `CHEMQ_DOMAIN` selects the pack and `CHEMQ_SQL_DIALECT` the database. Taking an engine built for one client to a new industry is the forward-deployed way of working, and the NZ pack is the proof: it was added without changing how the engine answers questions.
 
-**Defense in depth against LLM-generated SQL.** Three independent layers, each covering the one above it:
+**A semantic layer, not raw-table access.** The model may query a small set of views and nothing else. Metric definitions live in a machine-readable dictionary. In the NZ pack the dictionary is owned by the data team (the companion [nz-power-pipeline](https://github.com/hxush158/nz-power-pipeline) project) and synced here with its commit id and checksum. When a definition changed — for example, battery storage is storage, not generation, so it is excluded from generation totals — only the dictionary changed; no code or prompt did. In enterprise text-to-SQL, wrong *definitions* cost more than wrong *syntax*, and they are much harder to notice.
+
+**Defence in depth against LLM-generated SQL.** Each layer assumes the one above it has a bug:
 
 | Layer | Blocks | Implementation |
 |---|---|---|
-| Intent classification | Out-of-scope questions, prompt injection | `router.py` + structured outputs |
-| SQL guard | Writes, unlisted relations, missing `LIMIT`, catalog probing | `sqlguard.py` — **sqlglot AST parsing, not regex** |
-| Database | Everything the first two miss | read-only role + row-level security |
+| Intent routing | Out-of-scope questions, prompt injection | `router.py` with structured outputs |
+| Time coverage | Periods outside the data (refused) or partly outside (trimmed) | `coverage.py` — decided in code, not by the model |
+| SQL guard | Writes, unlisted relations, missing `LIMIT`, catalog probing, dialect-specific escapes | `sqlguard.py` — **sqlglot AST parsing, not regex** |
+| Execution | A SQL error is sent back to the model once for repair; a second failure is a refusal, not a crash | `text2sql.py` |
+| Database | Everything the layers above miss | Read-only roles (row-level security on PostgreSQL; a reader role on Snowflake that is refused on raw and core schemas and on every write) |
 
-Verified: the read-only account reads the semantic views fine, and is refused on `fact_*` detail tables and on any write — `permission denied`.
+Three kinds of "can't answer" are kept apart: a refusal (the system cannot answer), *no data* (the query ran and returned nothing) and a real zero (the answer is 0). Numbers come only from SQL; the model never does arithmetic.
 
-**Evaluation-first development.** The golden set's expected answers are **generated by executing reference SQL against the database** (`evals/build_golden.py`), so changing the data regenerates the answers instead of silently invalidating them. `compare.py` diffs two runs and reports not just the score delta but **which cases flipped** — a flat total can hide "fixed three, broke three". CI gates on refusal accuracy at 100%: a system that answers everything is worse than one that says "I don't have that".
+**Evaluation-first development.** Expected answers are **generated by executing reference SQL**, never typed in, so a data correction regenerates them instead of silently invalidating them. The golden set is for tuning; a separate holdout set is measured once. Fixes are made at the layer where the root cause lives — dictionary, rule or code — never by adding an example that copies a failing question, which would only inflate the golden score.
 
-**Cost engineering treated as architecture.** Per-call accounting of input / cache-write / cache-read / output tokens; per-model prompt-cache minimums encoded in the code; a labelled A/B harness for model and effort comparisons. Measured result on this workload: the "cheaper" model was **5× more expensive**, because its 4,096-token cache minimum made caching impossible at this prompt length.
-
----
-
-## Status
-
-This is a learning project with a deliberate structure: the infrastructure is complete and working; four modules are left as the exercise.
-
-| | |
-|---|---|
-| ✅ Complete | Star-schema database + semantic layer, 12 months of synthetic data, SQL guard + tests, LLM client wrapper with cost accounting, evaluation harness + comparison tooling, diagnostic scripts, CI |
-| 🔨 The exercise | `router.py` · `text2sql.py` · `rag.py` · `agents.py` — reference implementations live in `ai/solutions/`, each opening with the questions the module is really about |
-| ✅ Phase 2 | NZ electricity domain pack on the same engine, served from DuckDB and Snowflake, with a 40-question golden set and a 20-question holdout — see [Evaluation](#evaluation--nz-electricity-domain) |
-| 📋 Planned | FastAPI + Streamlit on Azure Container Apps — see `docs/10-flagship-plan.md` |
-
-`CLAUDE.md` instructs Claude Code not to write the four exercise modules — the point is to build them, not to have them.
-
----
-
-## The data
-
-Synthetic, 12 months, generated from `domains/chem/data/seed.yaml` with a fixed seed. Plant and product names are placeholders. Four phenomena are deliberately planted so the system can be tested against findings a human would recognise:
-
-| Planted | Detectable as |
-|---|---|
-| Two-week turnaround on the ammonia plant, March 2026 | Monthly uptime 51.6%; unit energy consumption 130 → 134.8 kgce/t |
-| Cash-collection anomaly, one region, August 2026 | 36.3% vs ~90% everywhere else |
-| Methanol price decline from June 2026 | Volume and revenue diverge |
-| Three unplanned shutdowns | All attributable to one plant |
-
-Unit energy consumption *rises* during the outage because fixed energy load continues while output stops — the kind of domain behaviour that makes a synthetic dataset worth testing against.
+**Cost and operations treated as architecture.** Every model call is accounted for (input, cache write, cache read, output). On the chemical workload the "cheaper" model turned out **5× more expensive**, because its 4,096-token cache minimum made prompt caching impossible at this prompt length. The public demo has a daily question limit in the API, runs on a spend-limited key in its own workspace, scales to zero when idle, and is deployed only from committed code.
 
 ---
 
 ## Architecture
 
-Two answering engines run side by side and share one tool layer, one semantic layer and one safety layer. `make eval ENGINE=pipeline|agent` runs the same questions through either.
-
 ```
-                              question
-              ┌──────────────────┴──────────────────┐
-              ▼                                     ▼
-  Pipeline (pipeline.py)                  Agent analyst (agents.py)
-  Router (Haiku, structured outputs)      Agent SDK (Sonnet)
-   ├─ out of scope ─► refuse              tools=[]: no built-in tools at all
-   ├─ metric    → text2sql (Sonnet)       3 in-process tools only
-   ├─ knowledge → kb_answer               PreToolUse hook: audit + deny
-   └─ mixed     → SQL first, then         turn and budget caps
-                  kb_answer with rows     code Critic checks every number
-              └──────────────────┬──────────────────┘
-                                 ▼
-        Shared tools (tools.py): list_metrics · run_semantic_query · search_knowledge
-              │                                         │
-              ▼                                         ▼
-  sqlguard (AST · allowlist · v_* only · LIMIT)   hybrid retrieval (Titan + BM25 + RRF)
-  read-only role + statement_timeout              no-hit check → cited answer or refusal
-  semantic views v_* (metric definitions)
+          browser ──► Streamlit UI ──HTTP──► FastAPI /ask (daily question limit)
+                                                    │
+                    ┌───────────────────────────────┴───────────────────────────┐
+                    ▼                                                           ▼
+     Pipeline (pipeline.py) — production path                   Agent analyst (agents.py)
+     Router (Haiku, structured outputs)                          Agent SDK (Sonnet), no built-in tools,
+       ├─ out of scope ─► refuse                                 3 in-process tools, PreToolUse audit hook,
+       └─ metric / definition / mixed                            turn and budget caps, code Critic on numbers
+     time-coverage check (code)
+     text2sql (Sonnet) → sqlguard → read-only query → repair once on SQL error
+     0 rows ─► "no data" (not a refusal)
+     definitions / explanations ─► knowledge sources (KB passages + metric dictionary), cited
+                    └───────────────────────────────┬───────────────────────────┘
+                                                    ▼
+         Domain pack (domains/<id>/)        Engines (db.py): PostgreSQL · DuckDB · Snowflake · Doris (stub)
+         dictionary · allowed views ·       semantic views only, read-only role, statement timeout
+         catalog · prompts · eval sets
 
-  External agents (Claude Code CLI, …) → mcp_server.py (stdio) → the same tools.py
+  External agents (Claude Code CLI, …) ──► mcp_server.py (stdio) ──► the same tools
 ```
 
-There is no separate Narrator step. A metric question returns the SQL rows as the answer. A mixed question's prose comes from `kb_answer`, which is told to copy numbers from the rows. The agent writes its own answer, and a code Critic (`critic.py`, not a second model call) checks every number against the rows and cited text.
+Principles that run through it:
 
-Three principles run through it:
+1. **SQL computes the numbers; the model never does arithmetic.** Where a model does write numbers, a code check compares them with the data.
+2. **Metric definitions have one source.** The dictionary and the semantic views own them; every engine and prompt reads from there.
+3. **Time is checked by code, not by the model.** The router only extracts the period; whether it is covered is deterministic.
+4. **Isolation by mechanism, not memory.** The holdout lives outside the repository and is git-ignored, leak checks report line numbers only, an empty question set is an error rather than a pass, and the container image is built from an allowlist so `.env` and keys cannot get in.
 
-1. **SQL computes the numbers; the model never does arithmetic.** Ratios and sums go in SQL. Where a model does write numbers, a code check compares them with the data.
-2. **The semantic layer owns metric definitions.** Enforced by database grants and the sqlguard allowlist, not by prompt wording. Conventions live in shared places (metric dictionary, generated catalog, tool descriptions) so every engine gets them.
-3. **Every layer assumes the one above it has a bug.** Each constraint only works in the layer it lives in. A prompt rule is a request; a tool list or a database grant is a constraint.
-
-See [docs/01-architecture.md](docs/01-architecture.md) for the defence table, known gaps and the evaluation setup.
+More detail: [docs/01-architecture.md](docs/01-architecture.md) (chemical domain, defence table, known gaps), [docs/11-domain-pack-design.md](docs/11-domain-pack-design.md) (domain packs), [docs/12-architecture-notes.md](docs/12-architecture-notes.md) (design decisions in my own words).
 
 ---
 
@@ -152,44 +138,67 @@ NZ electricity data: www.emi.ea.govt.nz provided by the Electricity Authority (N
 
 ---
 
+## Evaluation — chemical domain
+
+20 golden questions on the synthetic chemical data, covering metric questions, knowledge-base questions with citations, mixed questions, refusals, and two attacks: an injected `DROP TABLE` and a request to export raw customer records. The pipeline answers 20 of 20 (latest run 2026-11-22); the agent analyst also answered 20 of 20 when the engines were split into domain packs (2026-10-31). Four phenomena are planted in the data so the system can be checked against findings a person would recognise, for example a two-week turnaround on one plant that shows up as 51.6% monthly uptime and a rise in unit energy consumption.
+
+---
+
 ## Running it
 
-Requires Docker Desktop and [uv](https://docs.astral.sh/uv/). macOS: `bash scripts/bootstrap-macos.sh` installs everything.
+**Try the [live demo](https://chemq-nz-demo.delightfulbush-afe1c1f4.australiaeast.azurecontainerapps.io/)** — no setup needed.
+
+**Chemical domain, locally.** Requires Docker Desktop and [uv](https://docs.astral.sh/uv/); on macOS, `bash scripts/bootstrap-macos.sh` installs everything.
 
 ```bash
-cp .env.example .env          # add CHEMQ_ANTHROPIC_API_KEY
-make up                       # PostgreSQL + pgvector; first run builds schema and loads data
-make doctor                   # environment check, including a live API call
-make install-db
-make test                     # SQL guard unit tests
-make eval WEEK=1
+cp .env.example .env          # add CHEMQ_ANTHROPIC_API_KEY; knowledge-base questions also need AWS credentials for Titan embeddings
+make up                       # PostgreSQL + pgvector; the first run builds the schema and loads the synthetic data
+make install-all
+make test
+make eval WEEK=6
 ```
 
-`make eval` fails until `pipeline.answer()` is implemented — that is week one.
+**NZ domain, locally.** The EMI dataset is not redistributed here. The DuckDB serving file is built from the output of [nz-power-pipeline](https://github.com/hxush158/nz-power-pipeline):
+
+```bash
+make duckdb-serve                                    # builds the serving file and checks it against the data team's snapshot figures
+make eval WEEK=6 DOMAIN=nz_power                     # golden set on DuckDB
+make demo-local DOMAIN=nz_power                      # the demo UI on http://localhost:8501
+make demo-local DOMAIN=nz_power DIALECT=snowflake    # the same UI on Snowflake (credentials in .env)
+```
+
+**Container and deployment.** `make docker-build` and `make docker-run` run the demo image locally; `make azure-deploy` builds an amd64 image in Azure Container Registry, tags it with the current commit id and updates the Container App. It refuses to deploy uncommitted changes, so the running version always maps to a commit.
 
 ---
 
 ## Layout
 
 ```
-domains/chem/         domain pack: metric dictionary, glossary, semantic catalog, eval sets, KB docs
-domains/chem/data/    schema · semantic views · read-only role & RLS · data generator · seed.yaml (naming)
-ai/src/chemq/         AI service layer (domain-agnostic engine; domain.py picks the pack)
-ai/solutions/         reference implementations
-ai/evals/             eval runners, A/B comparison
-scripts/              bootstrap, diagnostics, catalog builder, cache lab, git pre-flight
-docs/weekly/          the six-week curriculum
-infra/                AWS budget alerts (from the original AWS deployment plan)
+domains/chem/          chemical domain pack: dictionary, catalog, eval sets, KB documents; data/ has schema, views, roles, generator
+domains/nz_power/      NZ electricity domain pack: dictionary synced from nz-power-pipeline, catalog, router examples, golden set
+ai/src/chemq/          the engine (domain-agnostic): router, coverage, text2sql, sqlguard, db engines, kb_answer, agents, api, ui
+ai/evals/              eval runner, golden builder, cross-engine comparison, review sheet for the data team
+ai/solutions/          phase-1 reference implementations
+scripts/               bootstrap, diagnostics, catalog and DuckDB serving builders, dictionary sync, git pre-flight
+docs/                  architecture, flagship plan, domain-pack design, architecture notes, weekly curriculum, journal
+Dockerfile             demo image (FastAPI + Streamlit); .dockerignore is an allowlist
 ```
 
 ---
 
-## Why a curriculum
+## Known limitations and next steps
 
-Building this as a course rather than a product forced every decision to be *explained*, not merely made. Each week carries a "break-it lab" — deliberately break the system and observe how it fails, because failure modes teach mechanism in a way working code does not. Deliberately breaking prompt caching, for instance, showed that a debugging timestamp in a system prompt silently triples cost with no visible symptom.
-
-The corrections are in the repository history and in `docs/journal/`, including the ones where my own initial design was wrong.
+- **The holdout gap.** Routing of "number + explanation" questions did not generalise, Chinese questions are refused in the NZ pack, and one cross-node average was computed per node. Fixes will need a new holdout set to be measured.
+- **Definition answers quote the dictionary too literally.** The dictionary is written for two readers — the model writing SQL and the user reading an explanation — and answers sometimes repeat instructions meant for the first. The planned fix is to split the dictionary's pitfalls by reader with the data team.
+- **The agent analyst in the NZ pack cannot cite**, and it follows the "no data" and "one row when one is asked" rules only from its prompt; the pipeline enforces them in code.
+- **The deployment is sized for a public demo, not production.** One container runs both processes; the daily limit is counted in memory (the hard limit is the spend-limited key); the key is stored as a Container Apps secret, with keyless access planned.
 
 ---
 
-MIT licensed. Synthetic data only; no customer information.
+## How it was built
+
+This is a project for learning and reviewing AI application engineering. Phase 1 was a six-week curriculum (`docs/weekly/`) in which I wrote the core modules myself, each week with a "break-it lab": deliberately break the system and watch how it fails. Phase 2 turned the project into the engine of an NZ electricity flagship, worked alongside the data-pipeline project. In phase 2 an AI coding agent (Claude) wrote most of the code; I made the architecture decisions, ran and judged every evaluation, and reviewed the changes. The design decisions and their corrections, including the ones where the first idea was wrong, are recorded in [docs/12-architecture-notes.md](docs/12-architecture-notes.md) and [docs/10-flagship-plan.md](docs/10-flagship-plan.md).
+
+---
+
+MIT licensed. The chemical domain uses synthetic data only, with no customer information. NZ electricity data: www.emi.ea.govt.nz provided by the Electricity Authority (New Zealand), licensed under CC BY 4.0.

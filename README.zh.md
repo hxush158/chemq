@@ -6,6 +6,8 @@
 
 ## NZ 电力领域评测（阶段二）
 
+**在线演示：** [chemq-nz-demo（Azure Container Apps）](https://chemq-nz-demo.delightfulbush-afe1c1f4.australiaeast.azurecontainerapps.io/)，可以用英文提问新西兰批发电价和发电量。长时间没人访问后，第一次打开要等 10–30 秒；每天有提问上限。
+
 同一套引擎跑第二个领域包：新西兰批发电价和发电数据（EMI，2026-04-01 至 2026-09-30），本地用 DuckDB，云端用 Snowflake。
 
 | 运行 | 意图 | 执行 | 拒答 | 引用 |
