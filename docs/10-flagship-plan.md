@@ -169,12 +169,25 @@ ChemQ 重建服务库、重算标准答案后零 diff（N001 不在那 43 行里
 - holdout 暴露的问题（测量后再修，不算 holdout 分数）：说明加数值的题仍被判成纯取数（11/15 的 Router 修复没泛化）；中文问题被判成拒答（golden 没有中文题，覆盖缺口）；H002 分区平均没按 cross_node_average 算。
 - 已定（11/22）：先冻结系统，跑完 golden 3 次、Snowflake 一次、Agent 一次，再修上面的问题；Snowflake 和 Agent 只跑 golden，holdout 只测那一次。
 
+**交接（11/30，线上演示上线）**
+- 做了什么：Azure Container Apps 部署完成并验证（BEN2201 = 22.14、拒答、电池定义题）。资源组 `rg_chemq_demo`（australiaeast），镜像仓库 `chemqnzdemo2026`（Basic，云端构建 linux/amd64），Container App `chemq-nz-demo`，环境 `chemq-env`。
+  演示专用 key 在 Claude 控制台的 `chemq-demo` 工作区（工作区设了花费上限），在 Azure 上存成加密密钥 `anthropic-key`，环境变量用 secretref 引用；每日上限 200、模型写死在环境变量里；最少 0 个实例、最多 1 个（每日上限的计数在内存里，多实例会各算各的）。
+  以后发布用 `make azure-deploy`：先提交，镜像标签是提交号，线上版本能对应到代码。首次上线的镜像标签是 `v1`。
+- 下一步：3 分钟演示视频（Snowflake 素材已有）→ 英文 README 重写（加上演示链接）→ CV。
+- 费用：镜像仓库 Basic 约每月 5 美元是固定成本；容器没人访问时不收计算费用。
+
+**交接（11/28）**
+- 做了什么：Snowflake 录屏完成（本机 `make demo-local DOMAIN=nz_power DIALECT=snowflake`，4 道题 + Snowsight 查询历史），原始文件放在仓库外 `chemq-media/`。试用约 12/2 到期，之后 Snowflake 只剩这份素材和评测报告。
+- 下一步：Azure 部署（第 1 步已完成：containerapp 扩展已装，Microsoft.App / ContainerRegistry / OperationalInsights 都已登记；模型设置和代码默认值一致，部署时仍显式写进环境变量）→ az containerapp up → 设演示专用 key 和上限 → 验证公网地址 → 3 分钟视频 → 英文 README 重写 → CV。
+- 注意：录屏画面露出了地址栏 / 终端，做视频时裁掉；原始文件不外传。
+
 **交接（11/22，W3 完成）**
 - 做了什么：最终测量完成（golden 3 次 + Snowflake + Agent，报告在 `runs/final-*.json`；holdout 11/17 一次，重新判分一次）；README 写入 NZ 评测结果、标准答案的四道检查、差距分析和 EMI 数据署名（`cb0968e`）。
 - 下一步：W4 部署和演示（见下面的 W4 设计简报，待 Hui 定）。
 - W4 已定（11/22）：部署形态 A（一个容器同时跑 FastAPI 和 Streamlit，界面经本机地址调 API；面试时说明生产会拆开）；
   防滥用 A（完全公开 + 应用内每日提问上限 + Anthropic 后台月度花费上限 + 不用时缩到 0）；测量后的修复不放进 W4。
   Snowflake 录屏：最终测量时没录，等 Streamlit 做好后本机连 Snowflake 录 3–4 题，目标 11/28 前。
+- W4 之后：线上演示改用 Claude 控制台的免密钥接入（"Cloud or Kubernetes"，用 Azure 身份换取访问权限），不再存 API key；和 KiwiAsk 只用 Entra ID、禁用 key 的做法一致。W4 先用 chemq-demo 工作区的专用 key。
 - 测量后再修（不算 holdout 分数）：Router 对"数值加解释"的判断不稳定（holdout 多数判错，golden N038 3 次错 2 次）；中文问题被拒答；跨节点平均没按 cross_node_average 算；Agent 的"没有数据"、"问一个答一个"、百分数。
   另：定义题的回答会复述字典里写查询用的指示（表名、列名、"不要直接查某表"）。11/22 加的 kb_answer 第 7 条规则没起作用：开了引用后模型倾向照抄原文。根源是字典同时给两类读者用（模型写 SQL、给用户解释），要请 nz-power 把陷阱说明拆成两类字段，资料来源只取给用户看的部分。
 

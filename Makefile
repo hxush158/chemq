@@ -179,6 +179,16 @@ docker-run:      ## 本机跑演示容器，打开 http://localhost:8501（.env 
 docker-stop:     ## 停掉本机的演示容器
 	docker rm -f chemq-nz-demo
 
+# 线上演示（W4，11/30 上线）：资源组、镜像仓库、Container App 的名字。改了名字就改这里。
+AZ_RG  ?= rg_chemq_demo
+AZ_ACR ?= chemqnzdemo2026
+AZ_APP ?= chemq-nz-demo
+
+azure-deploy:    ## 重新发布线上演示：云端构建 amd64 镜像，标签用当前提交号（有未提交的改动会拒绝）
+	@test -z "$$(git status --porcelain)" || (echo "有未提交的改动：先提交，线上版本要能对应到一个提交号"; exit 1)
+	az acr build --registry $(AZ_ACR) --image chemq-nz:$$(git rev-parse --short HEAD) --platform linux/amd64 .
+	az containerapp update --name $(AZ_APP) --resource-group $(AZ_RG) --image $(AZ_ACR).azurecr.io/chemq-nz:$$(git rev-parse --short HEAD)
+
 eval-rag:        ## 检索评测：向量 / BM25 / 混合 各自的 Hit@K、Recall@K（需先 make ingest；默认 8 条，K=5 对比）
 	@mkdir -p runs
 	cd ai && uv run python evals/run_retrieval.py --k $${K:-8} --json ../runs/retrieval-k$${K:-8}.json
