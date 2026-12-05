@@ -173,7 +173,7 @@ ChemQ 重建服务库、重算标准答案后零 diff（N001 不在那 43 行里
 - 做了什么：Azure Container Apps 部署完成并验证（BEN2201 = 22.14、拒答、电池定义题）。资源组 `rg_chemq_demo`（australiaeast），镜像仓库 `chemqnzdemo2026`（Basic，云端构建 linux/amd64），Container App `chemq-nz-demo`，环境 `chemq-env`。
   演示专用 key 在 Claude 控制台的 `chemq-demo` 工作区（工作区设了花费上限），在 Azure 上存成加密密钥 `anthropic-key`，环境变量用 secretref 引用；每日上限 200、模型写死在环境变量里；最少 0 个实例、最多 1 个（每日上限的计数在内存里，多实例会各算各的）。
   以后发布用 `make azure-deploy`：先提交，镜像标签是提交号，线上版本能对应到代码。首次上线的镜像标签是 `v1`。
-- 下一步：3 分钟演示视频（Snowflake 素材已有）→ 英文 README 重写（加上演示链接）→ CV。
+- 下一步：英文 README 重写已完成（`5b88d75`：成果优先的标语、演示动图和链接、两个领域包、已知局限）。剩 3 分钟演示视频（可选）和 CV（在求职会话里做）。W4 验收（公网可访问）已达成。
 - 费用：镜像仓库 Basic 约每月 5 美元是固定成本；容器没人访问时不收计算费用。
 
 **交接（11/28）**
