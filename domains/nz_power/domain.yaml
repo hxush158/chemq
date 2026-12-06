@@ -47,6 +47,13 @@ serving:
 
 # 不写 scope：NZ 数据没有按范围隔离，DuckDBEngine 收到任何 scope 都会拒绝。
 
+# 定义类问题引用指标字典时，哪些部分可以给用户看（kb_answer.citable_dictionary）。白名单：没列的一律不送给模型。
+# 字典 2026-12.1 起按读者拆字段；query_rules、views，指标的 en、view、column、aggregation、query_notes 只给 SQL 生成用。
+# Router 和 text2sql 不受影响，仍读整份字典。chem 没写这一段 = 整份字典都引用。
+citable_dictionary:
+  conventions: all
+  metrics: [name, unit, aliases, definition, notes]
+
 # 填进通用提示词模板（ai/src/chemq/prompts/en/）的空位 {{name}}。键和 domains/chem/domain.yaml 一一对应。
 # 演示界面（W4）的示例问题。公开展示，不能用 golden / holdout 原题；make check-holdout 会一起查。
 demo:

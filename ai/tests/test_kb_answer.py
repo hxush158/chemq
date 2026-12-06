@@ -137,7 +137,7 @@ def test_no_kb_domain_never_searches():
 
 @pytest.mark.parametrize("domain_id, must_have", [
     ("chem", ["metrics › 产量", "metrics › 单位产品综合能耗"]),
-    ("nz_power", ["conventions › trading_period", "views › "]),
+    ("nz_power", ["conventions › trading period", "metrics › Daily average price"]),
 ])
 def test_dictionary_passages_cover_both_dictionary_shapes(monkeypatch, domain_id, must_have):
     from chemq.domain import load_domain
@@ -235,3 +235,38 @@ def test_pipeline_mixed_passes_rows_and_keeps_numbers_when_kb_fails(monkeypatch)
     assert not a.refused and a.rows == [{"v": 134.75}]         # 数字还在，不算整体拒答
     assert "not_covered" in a.caveats[0]
     assert a.cost_usd == pytest.approx(0.041)
+
+
+def test_nz_cited_dictionary_hides_everything_written_for_sql(monkeypatch):
+    """12/7：NZ 字典 2026-12.1 按读者拆字段。引用来源里不能出现查询用的段和字段，也不能出现视图名、列名、
+    fact_/dim_ 表名 —— nz-power 那边有同样的检查管字典本身，这里管 chemq 的白名单和段落渲染。
+    第一版就被这条抓到：conventions 的键 node_id、price_version 正好是列名，渲染时原样当了标题。"""
+    import re
+
+    import yaml
+
+    from chemq.domain import load_domain
+    d = load_domain("nz_power")
+    monkeypatch.setattr(ka, "domain", lambda: d)
+    raw = yaml.safe_load(d.metric_dictionary_path.read_text(encoding="utf-8"))
+    passages = ka.dictionary_passages()
+    text = "\n".join(p.content for p in passages)
+    assert "query_rules ›" not in text and "views ›" not in text
+    hidden_fields = re.findall(r"(?m)^(en|view|column|aggregation|query_notes): ", text)
+    assert not hidden_fields, hidden_fields
+    identifiers = {v["view"] for v in raw["views"]} | {m["column"] for m in raw["metrics"]}
+    leaked = sorted(i for i in identifiers if re.search(rf"\b{re.escape(i)}\b", text))
+    assert not leaked, leaked
+    assert not re.search(r"\b(fact|dim)_\w+", text)
+    assert len([p for p in passages if "› metrics ›" in p.content.partition("\n")[0]]) == len(raw["metrics"])
+
+
+def test_citable_dictionary_whitelist_rules():
+    data = {"a": {"x": 1, "y": 2}, "b": [{"name": "n", "q": 1}, "plain"], "c": "text"}
+    assert ka.citable_dictionary(data, None) is data
+    assert ka.citable_dictionary(data, {"a": ["x"], "b": ["name"]}) == {"a": {"x": 1}, "b": [{"name": "n"}, "plain"]}
+    assert ka.citable_dictionary(data, {"c": "all"}) == {"c": "text"}
+    with pytest.raises(KeyError):
+        ka.citable_dictionary(data, {"gone": "all"})
+    with pytest.raises(ValueError):
+        ka.citable_dictionary(data, {"c": ["x"]})

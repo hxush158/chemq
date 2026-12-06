@@ -1,21 +1,36 @@
-# synced from nz-power-pipeline/semantic/nz_power_metrics.yaml @ b29ff51
-# sha256 5e7a55aefb12b60a60b5710612d47da7e723ead0a49192d03e14ca34aa023f17  (do not edit here: change it upstream, then make sync-nz-metrics)
+# synced from nz-power-pipeline/semantic/nz_power_metrics.yaml @ afedb2d
+# sha256 88d217d06449abf7c98b4bf842353e8a61ffb38a1ac143b656f4ed098599ef80  (do not edit here: change it upstream, then make sync-nz-metrics)
 # NZ electricity price metrics. Query only the views listed under `views`; never query fact_* or dim_* tables.
-version: "2026-11.7"
+# Two readers (2026-12.1). For the person asking, and safe to cite: `conventions`, and each metric's `name`,
+# `definition`, `unit` and `notes` (plain business language, no view, table or column names; a test enforces it).
+# For SQL generation only, never shown: `query_rules`, `views`, and each metric's `view`, `column`, `aggregation`
+# and `query_notes`.
+version: "2026-12.1"
 owner: "nz-power-pipeline"
 
 conventions:
-  trading_day: "A trading day is a New Zealand calendar date (Pacific/Auckland)."
+  trading_day: "A trading day is a New Zealand calendar date (Pacific/Auckland time)."
   trading_period: "Each trading day is split into 30-minute trading periods, numbered from local midnight. A normal day has 48; the day daylight saving ends (first Sunday of April) has 50; the day it starts (last Sunday of September) has 46."
-  local_time: "period_start_local is New Zealand wall-clock time without a time zone. On the day daylight saving ends, 02:00-03:00 local time occurs twice, so local time does not identify a period uniquely; use trading_date + trading_period."
-  price_unit: "NZD per MWh, 2 decimal places. Negative prices are real data; do not filter them out."
-  price_version: "A period and node can have an interim price first and a final price later. Use mart_current_price, which already picks final when available and interim otherwise."
-  node_id: "Node ids are upper-case strings such as ABY0111, not numbers."
-  fuel: "Fuel is one of Hydro, Wind, Geothermal, Solar, Gas, Coal, Diesel, Wood, Battery storage. Source codes use two spellings (for example Hydro and HYD); they are already unified. Battery storage appears in the fuel column but is storage, not a fuel: unless the user asks about batteries, exclude it from total generation, generation shares (both numerator and denominator) and fuel rankings, and say that it was excluded."
-  generation: "Generation figures are EMI estimates (metered grid injections mapped to plants), in kWh per trading period; divide by 1000 for MWh. They come from mart_daily_generation and mart_daily_generation_weighted_price."
-  cross_node_average: "An average of node prices across nodes (for example by island or zone, for one day or several) is computed one way only: average the mart_current_price rows in scope directly, so every node-period price counts once. Do not average per-node daily averages (avg_price) and do not average daily averages across days. It is unweighted (no volume data), and a node with missing periods, such as a new node on its first day, contributes fewer rows; the set of nodes can also change over time. It is supported, but always say that it is an unweighted simple average of node prices and give the number of nodes and the date range it covers; never present it as a market price, a reference price or the price consumers pay. Worked example: North Island on 2026-04-08 has 162 nodes and 7,755 price rows (WHU1101 first appears that day with 27 of 48 periods), and the average is 162.08 NZD/MWh. Nodes also differ a lot within an island on the same day (for example, daily average prices of South Island nodes on 2026-07-15 ran from 7.78 to 61.88 NZD/MWh)."
-  reference_nodes: "New Zealand has nodal pricing and there is no single national price. The usual benchmark nodes are OTA2201 (Otahuhu, North Island) and BEN2201 (Benmore, South Island); this is market convention, not something stored in the data. For a question about the national or island price level, say there is no single national price and give the prices at OTA2201 and BEN2201; only if the user insists, add the all-node simple average together with the caveat in cross_node_average."
-  not_available: "There is no demand or consumption volume data, so demand-weighted (load-weighted) prices cannot be computed. weighted_avg_price is a different, supply-side measure: it is weighted by generation. Island, zone and region come from EMI's Network Supply Points table (snapshot 2026-11-06): group by island (NI/SI) or zone (UNI/LNI/CNI/USI/LSI) through v_dim_node (see cross_node_average for how to describe an average across nodes); region (distribution network area) is NULL for 19 nodes: the 18 transmission-grid nodes, which have no distribution network area, and KAW2201; KAW2201 also has a NULL zone (both are missing in the source)."
+  local_time: "Times are New Zealand local time. On the day daylight saving ends, the hour from 02:00 to 03:00 happens twice, so a clock time alone does not identify a trading period; the date and the trading period number do."
+  price_unit: "Prices are in NZD per MWh, with 2 decimal places. Negative prices are real data."
+  price_version: "A price can first be published as interim and later replaced by a final price. Answers use the final price where it exists, otherwise the interim one."
+  node_id: "Nodes are identified by codes of letters and digits, such as ABY0111, not by numbers."
+  fuel: "Fuel is one of Hydro, Wind, Geothermal, Solar, Gas, Coal, Diesel, Wood and Battery storage. Battery storage is listed with the fuels but is storage, not a fuel: unless the question is about batteries, it is left out of total generation, generation shares and fuel rankings, and the answer should say that it was left out."
+  generation: "Generation figures are EMI estimates of the electricity each plant injected into the grid (metered grid injections mapped to plants), not figures reported by the plants. They are in kWh per trading period; 1,000 kWh is 1 MWh."
+  cross_node_average: "An average price across nodes, for example for an island or a zone, is an unweighted simple average of the node prices: there is no volume data to weight it, and a node with missing periods, such as a new node on its first day, counts for less. Always say that it is an unweighted simple average and give the number of nodes and the date range it covers; never present it as a market price, a reference price or the price consumers pay. Prices can differ a lot between nodes on the same island on the same day (for example, daily average prices of South Island nodes on 2026-07-15 ran from 7.78 to 61.88 NZD/MWh)."
+  reference_nodes: "New Zealand has nodal pricing, so there is no single national price. The usual benchmark nodes are OTA2201 (Otahuhu, North Island) and BEN2201 (Benmore, South Island); this is market convention. For a question about the national or island price level, explain this and give the prices at those two nodes."
+  not_available: "There is no demand or consumption data, so demand-weighted (load-weighted) prices cannot be computed; the generation-weighted price is a different, supply-side measure. Island, zone and region come from the Electricity Authority's Network Supply Points table (snapshot 2026-11-06). The region (distribution network area) is missing for 19 nodes: the 18 transmission-grid nodes, which have no distribution network area, and KAW2201, which also has no zone (both are missing in the source)."
+
+query_rules:
+  local_time: "period_start_local is wall-clock time without a time zone and is not unique on the day daylight saving ends; identify a period by trading_date + trading_period."
+  price_unit: "Do not filter out negative prices."
+  price_version: "Use mart_current_price, which already picks final when available and interim otherwise."
+  node_id: "node_id values are upper-case strings; compare them as text."
+  fuel: "Source fuel codes use two spellings (for example Hydro and HYD); they are already unified in the fuel column. Unless the user asks about batteries, exclude fuel = 'Battery storage' from totals, from both the numerator and the denominator of generation shares, and from fuel rankings, and say that it was excluded."
+  generation: "Generation comes from mart_daily_generation and mart_daily_generation_weighted_price, in kWh; divide by 1000 for MWh and by 1,000,000 for GWh."
+  cross_node_average: "Compute it one way only: average the mart_current_price rows in scope directly, so every node-period price counts once and a node with missing periods contributes fewer rows. Do not average per-node daily averages (avg_price) and do not average daily averages across days. The set of nodes changes over time, so count the nodes in the same query as the average. Worked example: North Island on 2026-04-08 has 162 nodes and 7,755 price rows (WHU1101 first appears that day with 27 of 48 periods), and the average is 162.08 NZD/MWh."
+  reference_nodes: "The benchmark nodes are not marked in the data. Only if the user insists on one national figure, add the all-node simple average together with the caveats in cross_node_average."
+  not_available: "Group by island (NI/SI), zone (UNI/LNI/CNI/USI/LSI) or region through v_dim_node; region is NULL for the 19 nodes above and zone is NULL for KAW2201, and they form their own NULL group. weighted_avg_price is generation-weighted, not demand-weighted. See cross_node_average for how to describe an average across nodes."
 
 views:
   - view: mart_current_price
@@ -46,10 +61,12 @@ metrics:
     unit: NZD/MWh
     view: mart_current_price
     column: price_nzd_per_mwh
-    definition: Price of one node in one 30-minute trading period, using the best available version (final if it exists, otherwise interim).
-    pitfalls:
-      - "Prices can be negative; do not filter them."
-      - "An interim price may be revised later; say so when answering about recent data."
+    definition: "Price of one node in one 30-minute trading period, using the best available version (final if it exists, otherwise interim)."
+    notes:
+      - "Prices can be negative."
+      - "An interim price may be revised later; mention it when answering about recent data."
+    query_notes:
+      - "Do not filter out negative prices."
       - "Do not query fact_electricity_price directly: a period can have both a final and an interim row, which double-counts."
 
   - name: Price version
@@ -58,9 +75,10 @@ metrics:
     unit: ""
     view: mart_current_price
     column: price_version
-    definition: Version of the selected price, either final or interim. It is interim only when no final price exists.
-    pitfalls:
+    definition: "Version of the selected price, either final or interim. It is interim only when no final price exists."
+    notes:
       - "Interim means the price may still be revised, not that the data is wrong."
+    query_notes: []
 
   - name: Daily average price
     en: avg_price
@@ -68,11 +86,15 @@ metrics:
     unit: NZD/MWh
     view: mart_daily_price
     column: avg_price
-    definition: Simple average of a node's period prices within one trading day, rounded to 2 decimals. Every period is 30 minutes, so the simple average equals the time-weighted average.
-    pitfalls:
-      - "Not volume-weighted: there is no volume data, so a volume-weighted average price cannot be answered."
-      - "An average across nodes is an unweighted simple average, not a national or market price; follow the cross_node_average and reference_nodes conventions."
-      - "When averaging several days, days with 46 or 50 periods (daylight saving changes) make an average of daily averages differ slightly from the true per-period average; for exact multi-day averages, average mart_current_price directly."
+    definition: "Simple average of a node's period prices within one trading day, rounded to 2 decimals. Every period is 30 minutes, so the simple average equals the time-weighted average."
+    notes:
+      - "It is not volume-weighted: there is no volume data, so a volume-weighted average price cannot be given."
+      - "An average across nodes is an unweighted simple average, not a national or market price."
+      - "On the days daylight saving changes there are 46 or 50 periods, so an average of daily averages over several days differs slightly from the true average."
+      - "A daily average that still includes interim prices is not final yet."
+    query_notes:
+      - "For averages across nodes, follow the cross_node_average and reference_nodes conventions."
+      - "For exact multi-day averages, average mart_current_price directly instead of averaging avg_price."
       - "If interim_period_count is greater than 0 for that day, the daily average is not final yet."
 
   - name: Daily minimum price
@@ -81,9 +103,10 @@ metrics:
     unit: NZD/MWh
     view: mart_daily_price
     column: min_price
-    definition: Lowest period price of a node within one trading day.
-    pitfalls:
+    definition: "Lowest period price of a node within one trading day."
+    notes:
       - "Can be negative."
+    query_notes: []
 
   - name: Daily maximum price
     en: max_price
@@ -91,9 +114,10 @@ metrics:
     unit: NZD/MWh
     view: mart_daily_price
     column: max_price
-    definition: Highest period price of a node within one trading day.
-    pitfalls:
+    definition: "Highest period price of a node within one trading day."
+    notes:
       - "It describes a single 30-minute period, not the price level of the whole day; for a question about a price surge, also look at the daily average."
+    query_notes: []
 
   - name: Number of priced periods
     en: period_count
@@ -101,10 +125,11 @@ metrics:
     unit: periods
     view: mart_daily_price
     column: period_count
-    definition: Number of trading periods with a price for a node on a trading day. 48 on a normal day, 50 when daylight saving ends, 46 when it starts.
-    pitfalls:
+    definition: "Number of trading periods with a price for a node on a trading day. 48 on a normal day, 50 when daylight saving ends, 46 when it starts."
+    notes:
       - "A count below the expected number for that day means data is missing; say so before answering."
-      - "Do not assume every day has 48 periods."
+      - "Not every day has 48 periods."
+    query_notes: []
 
   - name: Number of interim periods
     en: interim_period_count
@@ -112,9 +137,11 @@ metrics:
     unit: periods
     view: mart_daily_price
     column: interim_period_count
-    definition: Number of periods on a trading day that still use an interim price for a node. 0 means the daily average is based entirely on final prices.
-    pitfalls:
-      - "Use this to decide whether a daily average is final; do not infer it from the date."
+    definition: "Number of periods on a trading day that still use an interim price for a node. 0 means the daily average is based entirely on final prices."
+    notes:
+      - "Whether a daily average is final depends on this count, not on how recent the date is."
+    query_notes:
+      - "Use interim_period_count to decide whether a daily average is final; do not infer it from the date."
 
   - name: First seen date
     en: first_seen_date
@@ -122,10 +149,12 @@ metrics:
     unit: date
     view: v_dim_node
     column: first_seen_date
-    definition: Earliest trading day on which the node appears in the data.
-    pitfalls:
-      - "NULL means the node already existed at the start of the data (a baseline node) and its real start date is unknown; it does not mean the node has no data."
+    definition: "Earliest trading day on which the node appears in the data."
+    notes:
+      - "A node with no first seen date already existed when the data starts; its real start date is unknown, and it does not mean the node has no data."
       - "It is the first date in this data set, not necessarily when the node actually began operating."
+    query_notes:
+      - "first_seen_date IS NULL marks a baseline node, one that is present from the first day of the data."
 
   - name: Number of nodes
     en: node_count
@@ -134,11 +163,15 @@ metrics:
     view: v_dim_node
     column: node_id
     aggregation: count_distinct
-    definition: Number of distinct nodes, computed as count(distinct node_id) over v_dim_node, optionally grouped or filtered by island, zone or region.
-    pitfalls:
-      - "Without a date it counts every node seen in the data up to the base date, including nodes that first appeared during the period. For the number of nodes on a given date, count the nodes whose first_seen_date is NULL or on or before that date. v_dim_node has no end date, so a node that stopped trading would still be counted."
-      - "region is NULL for 19 nodes (the 18 transmission-grid nodes plus KAW2201) and zone is NULL for KAW2201, so these nodes are left out of counts by region or zone; an island total can be larger than the sum of its zones or regions."
-      - "region values name the area and the distribution company in brackets, for example Waikato (WEL Networks); when the user names only the company or the area, map it to the full region value listed in the catalog and filter on that exact value (for example 'WEL Networks' -> 'Waikato (WEL Networks)')."
+    definition: "Number of distinct nodes, optionally by island, zone or region."
+    notes:
+      - "Without a date, it counts every node seen in the data up to the base date, including nodes that first appeared during the period; the number on a given date can be smaller."
+      - "19 nodes have no region (the 18 transmission-grid nodes and KAW2201), and KAW2201 also has no zone, so these nodes are left out of counts by region or zone; an island total can be larger than the sum of its zones or regions."
+      - "Region names give the area and the distribution company in brackets, for example Waikato (WEL Networks)."
+    query_notes:
+      - "Compute it as count(distinct node_id) over v_dim_node."
+      - "For the number of nodes on a given date, count the nodes whose first_seen_date is NULL or on or before that date. v_dim_node has no end date, so a node that stopped trading would still be counted."
+      - "When the user names only the company or the area, map it to the full region value listed in the catalog and filter on that exact value (for example 'WEL Networks' -> 'Waikato (WEL Networks)')."
 
   - name: Daily generation
     en: generation_kwh
@@ -146,12 +179,16 @@ metrics:
     unit: kWh
     view: mart_daily_generation
     column: generation_kwh
-    definition: Estimated electricity generated on one trading day, grouped by island, zone and fuel, in kWh.
-    pitfalls:
+    definition: "Estimated electricity generated on one trading day, grouped by island, zone and fuel, in kWh."
+    notes:
       - "An EMI estimate (metered grid injections mapped to plants), not figures reported by the plants."
-      - "kWh, not MWh: divide by 1000 for MWh and by 1,000,000 for GWh."
-      - "Includes plants at nodes that have no price (for example WPG0331); their island and zone are NULL, so adding up only the rows with an island leaves them out."
-      - "Battery storage is storage, not generation: its figure is discharge of electricity taken from the grid earlier, which was already counted when it was generated, so adding it would be counted twice. Exclude it from total generation and generation shares unless the user asks about batteries, and say so; never read its figure as renewable generation."
+      - "Figures are in kWh: 1,000 kWh is 1 MWh and 1,000,000 kWh is 1 GWh."
+      - "It includes plants at nodes that have no price (for example WPG0331); those plants have no island or zone, so a total of only the rows with an island leaves them out."
+      - "Battery storage is storage, not generation: it discharges electricity taken from the grid earlier, which was already counted when it was generated, so adding it would be counted twice. It is left out of total generation and generation shares unless the question is about batteries, and the answer should say so. Its figure is never renewable generation."
+    query_notes:
+      - "Divide by 1000 for MWh and by 1,000,000 for GWh."
+      - "Rows for plants at nodes with no price have NULL island and zone; include them in national totals."
+      - "Exclude fuel = 'Battery storage' from total generation and generation shares unless the user asks about batteries."
 
   - name: Number of generating plants
     en: plant_count
@@ -159,9 +196,10 @@ metrics:
     unit: plants
     view: mart_daily_generation
     column: plant_count
-    definition: Number of distinct plants (by plant code) with generation records for that day, island, zone and fuel.
-    pitfalls:
-      - "A plant connected at several nodes or networks is counted once per row group, so plant counts of different rows can overlap if a plant appears in more than one island or zone."
+    definition: "Number of distinct plants (by plant code) with generation records for that day, island, zone and fuel."
+    notes:
+      - "A plant connected at several nodes or networks is counted once in each group, so the plant counts of different groups can overlap if a plant appears in more than one island or zone."
+    query_notes: []
 
   - name: Generation-weighted average price
     en: weighted_avg_price
@@ -169,15 +207,21 @@ metrics:
     unit: NZD/MWh
     view: mart_daily_generation_weighted_price
     column: weighted_avg_price
-    definition: Average price at which a fuel's generation was sold on one trading day in one island, weighted by the estimated generation in each trading period at each node, rounded to 2 decimals.
-    pitfalls:
-      - "This is a supply-side price, not a demand-weighted price and not the average price consumers pay: there is still no demand or consumption volume data."
-      - "Covers only generation at nodes that have a price (about 99.6 percent of all generation for 2026-04 to 2026-09); compare priced_generation_kwh (column generation_kwh in mart_daily_generation_weighted_price) with generation_kwh in mart_daily_generation."
+    definition: "Average price at which a fuel's generation was sold on one trading day in one island, weighted by the estimated generation in each trading period at each node, rounded to 2 decimals."
+    notes:
+      - "This is a supply-side price, not a demand-weighted price and not the average price consumers pay: there is no demand or consumption data."
+      - "It covers only generation at nodes that have a price, about 99.6 percent of all generation from April to September 2026."
+      - "There is no value for a day on which the fuel generated nothing."
+      - "If part of the generation was priced with interim prices, the weighted price may still be revised."
+      - "Prices can be negative."
+      - "Battery storage is not a fuel and is left out when ranking or comparing fuels. Batteries discharge at high-price times, so their weighted price is often the highest; mention it separately if relevant."
+    query_notes:
+      - "To compare with total generation, compare priced_generation_kwh (column generation_kwh in mart_daily_generation_weighted_price) with generation_kwh in mart_daily_generation."
       - "NULL when the fuel's generation weight for that day is 0."
       - "If interim_generation_kwh is greater than 0, part of the price is still interim and may be revised."
       - "Do not average several days of weighted_avg_price with a plain average; weight each day by priced_generation_kwh (column generation_kwh in mart_daily_generation_weighted_price)."
-      - "Prices can be negative; do not filter them."
-      - "Battery storage is not a fuel: leave it out when ranking or comparing fuels by weighted_avg_price. Batteries discharge at high-price times, so their weighted price is often the highest; mention it separately if relevant."
+      - "Do not filter out negative prices."
+      - "Exclude fuel = 'Battery storage' when ranking or comparing fuels by weighted_avg_price."
 
   - name: Generation with a price
     en: priced_generation_kwh
@@ -185,9 +229,11 @@ metrics:
     unit: kWh
     view: mart_daily_generation_weighted_price
     column: generation_kwh
-    definition: Estimated generation (kWh) that has a price, that is the weights behind weighted_avg_price for the same day, island and fuel.
-    pitfalls:
-      - "Smaller than generation_kwh in mart_daily_generation because generation at nodes with no price is left out."
+    definition: "Estimated generation (kWh) that has a price, that is the weights behind the generation-weighted average price for the same day, island and fuel."
+    notes:
+      - "Smaller than total generation, because generation at nodes with no price is left out."
+    query_notes:
+      - "Stored as column generation_kwh in mart_daily_generation_weighted_price; it is smaller than generation_kwh in mart_daily_generation."
 
   - name: Generation priced with interim prices
     en: interim_generation_kwh
@@ -195,6 +241,8 @@ metrics:
     unit: kWh
     view: mart_daily_generation_weighted_price
     column: interim_generation_kwh
-    definition: Part of priced_generation_kwh (column generation_kwh in mart_daily_generation_weighted_price) whose price is still interim. 0 means weighted_avg_price is based entirely on final prices.
-    pitfalls:
-      - "Use this to decide whether a weighted price is final; do not infer it from the date."
+    definition: "Part of the priced generation whose price is still interim. 0 means the generation-weighted average price is based entirely on final prices."
+    notes:
+      - "Whether a weighted price is final depends on this figure, not on how recent the date is."
+    query_notes:
+      - "Compare with priced_generation_kwh (column generation_kwh in mart_daily_generation_weighted_price); use interim_generation_kwh, not the date, to decide whether weighted_avg_price is final."
