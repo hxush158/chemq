@@ -169,6 +169,22 @@ ChemQ 重建服务库、重算标准答案后零 diff（N001 不在那 43 行里
 - holdout 暴露的问题（测量后再修，不算 holdout 分数）：说明加数值的题仍被判成纯取数（11/15 的 Router 修复没泛化）；中文问题被判成拒答（golden 没有中文题，覆盖缺口）；H002 分区平均没按 cross_node_average 算。
 - 已定（11/22）：先冻结系统，跑完 golden 3 次、Snowflake 一次、Agent 一次，再修上面的问题；Snowflake 和 Agent 只跑 golden，holdout 只测那一次。
 
+### W4 之后：方向 A 质量（12/6 定稿）
+
+目的：缩小 golden 和 holdout 的差距（golden Intent 0.98 / 引用 0.93，holdout 0.65 / 0.22），讲出"测出差距 → 找根因 → 在最通用的一层修 → 用新题再测"的完整故事。
+
+1. 先给 nz-power 发消息：指标字典按读者拆分（给用户看的"定义"和给 text2sql 的"查询说明"分开，kb_answer 只引用"定义"）。他们要时间，所以第一步。
+2. Router 泛化（核心）：已定 (b)，把"4 选 1"拆成两个是/否判断（需要数字吗？需要解释吗？），意图由代码组合。不选 (a) 加例子（逐题打补丁），不选 (c) 关键词强制改判（换个说法就漏）。
+3. 跨节点平均：text2sql 按 cross_node_average 算，不按节点逐个返回。
+4. 中文提问：已定先不做（对 NZ 雇主价值低）。
+5. 新 holdout：nz-power 出 15–20 题，题型比例和旧的接近，"数字加解释"适当多一些；和旧 holdout 一样隔离存放，只测一次，README 写明旧题和新题各自的来历。
+- 不在 A 里：Agent 的"没有数据"、"问一个答一个"、百分数（继续留在待办）。
+
+**交接（12/6，方向 A 定稿）**
+- 做了什么：选定 W4 之后的方向 A（质量），三个设计问题已定：Router 用 (b)、中文先不做、新 holdout 15–20 题。
+- 下一步：Claude 起草给 nz-power 的字典拆分消息，Hui 转发；同时开始 Router (b) 的设计简报。
+- 注意：旧 holdout 已测过且分析过失败原因，不能再用来证明改进。
+
 **交接（11/30，线上演示上线）**
 - 做了什么：Azure Container Apps 部署完成并验证（BEN2201 = 22.14、拒答、电池定义题）。资源组 `rg_chemq_demo`（australiaeast），镜像仓库 `chemqnzdemo2026`（Basic，云端构建 linux/amd64），Container App `chemq-nz-demo`，环境 `chemq-env`。
   演示专用 key 在 Claude 控制台的 `chemq-demo` 工作区（工作区设了花费上限），在 Azure 上存成加密密钥 `anthropic-key`，环境变量用 secretref 引用；每日上限 200、模型写死在环境变量里；最少 0 个实例、最多 1 个（每日上限的计数在内存里，多实例会各算各的）。
