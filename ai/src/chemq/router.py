@@ -13,12 +13,13 @@ TODO(W1):
 from __future__ import annotations
 
 import importlib
+from dataclasses import replace
 
 from .config import settings
 from .domain import domain
 from .llm import Llm, LlmResult
 from .prompts import render, string
-from .schemas import QueryPlan
+from .schemas import Intent, QueryPlan, RouterOutput
 
 yaml = importlib.import_module("yaml")
 
@@ -70,7 +71,40 @@ def metric_dictionary_block() -> str:
     return string("metric_dictionary_title") + "\n" + load_metric_dictionary()
 
 
-def plan(question: str, llm: Llm | None = None) -> LlmResult:
+def derive_intent(out: RouterOutput) -> Intent:
+    """意图由代码组合，不让模型选（12/7，Router 修法 (b)）。
+
+        scope 是 out_of_scope      → out_of_scope（问候、闲聊、无关请求也在这里；12/11 去掉了 chitchat）
+        要查数据 + 要解释          → mixed
+        只要查数据                 → metric_query
+        只要解释，或两个都不要     → knowledge_lookup
+
+    两个都不要（"Tell me about Benmore"）按 12/7 Hui 的决定走 knowledge_lookup：查不到资料会说没找到，
+    不会去跑 SQL，判错的代价最小；判成 out_of_scope 就直接拒答了。
+    """
+    if out.scope != "in_scope":
+        return out.scope
+    if out.needs_data:
+        return "mixed" if out.needs_explanation else "metric_query"
+    return "knowledge_lookup"
+
+
+def to_plan(out: RouterOutput) -> QueryPlan:
+    intent = derive_intent(out)
+    return QueryPlan(
+        intent=intent,
+        metrics=out.metrics,
+        dimensions=out.dimensions,
+        filters=out.filters,
+        time_range=out.time_range,
+        compare_range=out.compare_range,
+        needs_knowledge=intent in ("knowledge_lookup", "mixed"),
+        reasoning=out.reasoning,
+    )
+
+
+def route(question: str, llm: Llm | None = None) -> LlmResult:
+    """模型原样的输出：parsed 是 RouterOutput（带两段证据）。make eval-router 看它找判错卡在哪。"""
     llm = llm or Llm()
     system = Llm.cached_system(
         SYSTEM_ROLE.replace("{DATA_RANGE}", data_range()),
@@ -81,5 +115,11 @@ def plan(question: str, llm: Llm | None = None) -> LlmResult:
         model=settings().model_router,
         system=system,
         user=question,
-        schema=QueryPlan,
+        schema=RouterOutput,
     )
+
+
+def plan(question: str, llm: Llm | None = None) -> LlmResult:
+    """pipeline 用的：parsed 是 QueryPlan，意图已经由代码组合好。"""
+    res = route(question, llm)
+    return replace(res, parsed=to_plan(res.parsed))

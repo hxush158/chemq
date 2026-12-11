@@ -18,7 +18,7 @@ from unittest.mock import patch
 
 from chemq import agents, critic, kb_answer, pipeline, router, text2sql, tools
 from chemq.domain import domain
-from chemq.schemas import QueryPlan, SqlCandidate, TimeRange
+from chemq.schemas import QueryPlan, RouterOutput, SqlCandidate, TimeRange
 from chemq.coverage import check_time
 from datetime import date
 
@@ -31,7 +31,7 @@ with patch.object(pipeline, "plan", return_value=result) as routed:
     router_user = routed.call_args.args[0]
 
 fake = NS(parse=lambda **kw: kw)
-router_call = router.plan(question, llm=fake)
+router_call = router.route(question, llm=fake)
 # 本测试只管语言；语义层目录由另一个构建步骤生成，不作为这里的前置条件。
 with patch.object(text2sql, "schema_context", return_value="# Test catalog"):
     sql_call = text2sql.generate(plan, llm=fake, question=question, as_of=d.as_of)
@@ -61,7 +61,7 @@ print(json.dumps({
     "dictionary": router.metric_dictionary_block(),
     "system_dictionaries": [router_call["system"][-1]["text"], sql_call["system"][-1]["text"]],
     "tool_metrics": tool_metrics,
-    "schemas": [QueryPlan.model_json_schema(), SqlCandidate.model_json_schema()],
+    "schemas": [QueryPlan.model_json_schema(), SqlCandidate.model_json_schema(), RouterOutput.model_json_schema()],
     "agent_marker": agents.CANNOT_ANSWER, "kb_marker": kb_answer.NOT_COVERED,
     "refused": refusal.refused, "answer": refusal.answer,
     "kb_refused": kb.refused, "kb_kind": kb.kind, "kb_answer": kb.answer,

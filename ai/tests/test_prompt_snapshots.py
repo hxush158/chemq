@@ -23,7 +23,7 @@ AS_OF = "2026-09-14"          # 和评测的基准时间一致
 def rendered() -> dict[str, str]:
     """当前代码实际会发给模型的提示词（化工领域、中文）。"""
     from chemq import agents, kb_answer, mcp_server, router, text2sql, tools
-    from chemq.schemas import QueryPlan, SqlCandidate, TimeRange
+    from chemq.schemas import QueryPlan, RouterOutput, SqlCandidate, TimeRange
 
     plan = QueryPlan(
         intent="metric_query",
@@ -54,6 +54,7 @@ def rendered() -> dict[str, str]:
             )
         ),
         "schemas.txt": json.dumps({
+            "RouterOutput": RouterOutput.model_json_schema(),
             "QueryPlan": QueryPlan.model_json_schema(),
             "SqlCandidate": SqlCandidate.model_json_schema(),},
         ensure_ascii=False,

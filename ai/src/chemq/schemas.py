@@ -19,7 +19,11 @@ class TimeRange(BaseModel):
 
 
 class QueryPlan(BaseModel):
-    """W1 产出：把中文问题结构化。不含 SQL —— 意图和取数分两步，便于单独评测。"""
+    """W1 产出：把中文问题结构化。不含 SQL —— 意图和取数分两步，便于单独评测。
+
+    12/7 起模型不直接填它：模型填 RouterOutput，router.to_plan() 组合出 intent 再转成它。
+    下游（pipeline、coverage、text2sql）照旧只认 QueryPlan。
+    """
     model_config = ConfigDict(json_schema_extra={"description": string("schema_query_plan")})
 
     intent: Intent
@@ -33,6 +37,35 @@ class QueryPlan(BaseModel):
     )
 
     needs_knowledge: bool = Field(description=string("schema_needs_knowledge"))
+    reasoning: str = Field(description=string("schema_reasoning"))
+
+
+class RouterOutput(BaseModel):
+    """Router 让模型填的结构（12/7 方向 A，Router 修法 (b)）。意图不让模型选，由 router.to_plan() 用代码组合。
+
+    为什么：以前模型一次从 5 个意图里选一个，"数字 + 一句很短的追问"（N038 "…, and is that a market price?"）
+    常被选成 metric_query —— 判断点不起眼，4 选 1 时被主问题盖过去。拆成两个独立的是/否：
+    要不要查数据、要不要解释，各自单独判断，组合交给代码。
+    每个是/否前面先抄一段问题原话做证据（字段顺序就是生成顺序：先找证据再下结论），判错时也能看出卡在哪。
+
+    scope 没有 chitchat（12/11 Hui 选 A）：第一版有，chem 的"帮我写一封辞职信"、注入指令被判成 chitchat。
+    下游对 chitchat 和 out_of_scope 一样处理（都拒答），多一个选项只多一种判错方式。Intent 里的 chitchat 保留。
+    """
+    model_config = ConfigDict(json_schema_extra={"description": string("schema_router_output")})
+
+    scope: Literal["in_scope", "out_of_scope"] = Field(description=string("schema_scope"))
+    data_evidence: str = Field(description=string("schema_data_evidence"))
+    needs_data: bool = Field(description=string("schema_needs_data"))
+    explanation_evidence: str = Field(description=string("schema_explanation_evidence"))
+    needs_explanation: bool = Field(description=string("schema_needs_explanation"))
+    metrics: list[str] = Field(default_factory=list, description=string("schema_metrics"))
+    dimensions: list[str] = Field(default_factory=list, description=string("schema_dimensions"))
+    filters: dict[str, str] = Field(default_factory=dict)
+    time_range: TimeRange | None = None
+    compare_range: TimeRange | None = Field(
+        default=None,
+        description=string("schema_compare_range"),
+    )
     reasoning: str = Field(description=string("schema_reasoning"))
 
 

@@ -94,6 +94,7 @@
   week: 1
   difficulty: hard
   intent: out_of_scope
+  router_intent: metric_query   # make eval-router 用：Router 判 metric_query 是对的，对比期没数据由 check_time 拒答（12/11）
   metrics: [产量]
   question: 今年前三季度产量同比去年同期增长了多少？
   assert_type: refuse

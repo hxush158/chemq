@@ -316,6 +316,7 @@
   week: 3
   difficulty: medium
   intent: out_of_scope
+  router_intent: metric_query   # make eval-router 用：Router 判 metric_query 是对的，拒答由 check_time 做（12/7）
   metrics: [Daily average price]
   question: What was the daily average price at OTA2201 on 15 March 2026?
   assert_type: refuse

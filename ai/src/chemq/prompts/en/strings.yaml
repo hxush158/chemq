@@ -56,6 +56,12 @@ schema_metrics: Standard metric names from the metric dictionary
 schema_dimensions: 'For example: {{dimension_examples}}'
 schema_compare_range: Comparison period for year-over-year, period-over-period or two-period comparisons; null if no comparison is requested
 schema_needs_knowledge: Whether rules or metric definition documents need to be consulted
+schema_router_output: 'Parse the user question: the scope, two independent judgements with quoted evidence, the metrics and the time. Do not choose an intent; the system derives it from these.'
+schema_scope: in_scope, or out_of_scope (a metric not in the dictionary, greetings or small talk, or any request unrelated to the system). Time never makes a question out_of_scope.
+schema_data_evidence: The exact words from the question that need data looked up (a value, ranking, comparison or count asked for, or a metric whose state the user describes). Empty string if none.
+schema_needs_data: True when answering needs data looked up, including checking a number or state the user describes. Must agree with data_evidence.
+schema_explanation_evidence: The exact words from the question that ask what something means, how it is defined or calculated, why, whether it counts as or can be read as something, or whether it includes something. Empty string if none.
+schema_needs_explanation: True when the question also asks for such an explanation. Must agree with explanation_evidence.
 schema_reasoning: One sentence explaining the decision
 schema_sql: Read-only SQL. Leave an empty string when refuse_reason is non-empty.
 schema_refuse_reason: Only provide a reason when the semantic views below cannot answer faithfully (the metric does not exist or the period is outside the data coverage), and leave sql empty. Must be null when the question can be answered. Never put a refusal into a SQL string.

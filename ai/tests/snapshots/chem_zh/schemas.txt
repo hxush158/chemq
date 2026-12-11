@@ -1,4 +1,132 @@
 {
+  "RouterOutput": {
+    "$defs": {
+      "TimeRange": {
+        "properties": {
+          "start": {
+            "description": "ISO 日期 YYYY-MM-DD",
+            "title": "Start",
+            "type": "string"
+          },
+          "end": {
+            "description": "ISO 日期 YYYY-MM-DD，闭区间",
+            "title": "End",
+            "type": "string"
+          },
+          "grain": {
+            "default": "month",
+            "enum": [
+              "day",
+              "month",
+              "quarter",
+              "year"
+            ],
+            "title": "Grain",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "TimeRange",
+        "type": "object"
+      }
+    },
+    "description": "解析用户问题：范围、两个独立判断（附原话证据）、指标和时间。不要选意图，系统根据这几项组合出意图。",
+    "properties": {
+      "scope": {
+        "description": "in_scope，或 out_of_scope（指标字典里没有的指标、问候闲聊，或任何和本系统无关的请求）。时间永远不是判 out_of_scope 的理由。",
+        "enum": [
+          "in_scope",
+          "out_of_scope"
+        ],
+        "title": "Scope",
+        "type": "string"
+      },
+      "data_evidence": {
+        "description": "问题里需要查数据的原话（要一个数、排名、对比或个数，或者描述了某个指标的情况）。没有就填空字符串。",
+        "title": "Data Evidence",
+        "type": "string"
+      },
+      "needs_data": {
+        "description": "回答需要查数据时为 true，包括核实用户说的数字或情况。要和 data_evidence 一致。",
+        "title": "Needs Data",
+        "type": "boolean"
+      },
+      "explanation_evidence": {
+        "description": "问题里问是什么意思、怎么定义或怎么算、为什么、算不算或能不能这样理解、包不包含某样东西的原话。没有就填空字符串。",
+        "title": "Explanation Evidence",
+        "type": "string"
+      },
+      "needs_explanation": {
+        "description": "问题还要这样的解释时为 true。要和 explanation_evidence 一致。",
+        "title": "Needs Explanation",
+        "type": "boolean"
+      },
+      "metrics": {
+        "description": "指标字典中的标准指标名",
+        "items": {
+          "type": "string"
+        },
+        "title": "Metrics",
+        "type": "array"
+      },
+      "dimensions": {
+        "description": "如 装置/产品/大区/客户",
+        "items": {
+          "type": "string"
+        },
+        "title": "Dimensions",
+        "type": "array"
+      },
+      "filters": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "title": "Filters",
+        "type": "object"
+      },
+      "time_range": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/TimeRange"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "compare_range": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/TimeRange"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "同比/环比/两期对比时的对比期；问题里没有对比就是 null"
+      },
+      "reasoning": {
+        "description": "一句话说明判断依据",
+        "title": "Reasoning",
+        "type": "string"
+      }
+    },
+    "required": [
+      "scope",
+      "data_evidence",
+      "needs_data",
+      "explanation_evidence",
+      "needs_explanation",
+      "reasoning"
+    ],
+    "title": "RouterOutput",
+    "type": "object"
+  },
   "QueryPlan": {
     "$defs": {
       "TimeRange": {

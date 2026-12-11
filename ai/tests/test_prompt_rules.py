@@ -70,15 +70,37 @@ def test_holdout_questions_never_appear_in_any_prompt():
 @pytest.mark.parametrize("domain_id", ["chem", "nz_power"])
 def test_router_examples_cover_every_intent_and_never_copy_golden(domain_id):
     """11/15 NZ 基线：NZ 的示例里一道 mixed / knowledge_lookup 都没有，数值加解释题全被判成纯数值。
-    每个领域的示例都要覆盖四种意图；上面那条泄题检查只看默认领域，这里每个领域都查。"""
+    每个领域的示例都要覆盖四种意图；上面那条泄题检查只看默认领域，这里每个领域都查。
+
+    12/7 起示例写的是 RouterOutput（不写 intent）：每条都要能按 RouterOutput 解析，意图用 to_plan 组合出来再数；
+    证据必须是问题原话，证据和是/否一致 —— 示例自己不守规矩，模型也学不会。"""
+    import yaml
+
     from chemq.domain import load_domain
+    from chemq.router import derive_intent
+    from chemq.schemas import RouterOutput
     d = load_domain(domain_id)
     text = d.router_examples_path.read_text(encoding="utf-8")
-    for intent in ("metric_query", "knowledge_lookup", "mixed", "out_of_scope"):
-        assert f'"intent": "{intent}"' in text, intent
+    intents = set()
+    for n, ex in enumerate(yaml.safe_load(text), 1):
+        out = RouterOutput.model_validate_json(ex["plan"])
+        for evidence, value in ((out.data_evidence, out.needs_data),
+                                (out.explanation_evidence, out.needs_explanation)):
+            assert evidence in ex["question"], (n, evidence)
+            assert bool(evidence.strip()) == value, (n, evidence, value)
+        intents.add(derive_intent(out))
+    assert {"metric_query", "knowledge_lookup", "mixed", "out_of_scope"} <= intents, intents
     golden = [json.loads(x)["question"] for x in d.golden_path.read_text(encoding="utf-8").splitlines() if x.strip()]
     for q in golden:
         assert q not in text, q
+    # 12/7：Router 开发题（make eval-router 用）同样不能出现在示例里，否则测的是背题。空题跳过（Hui 还没写完时）。
+    dev = d.golden_path.parent / "router_dev.yaml"
+    if dev.exists():
+        import yaml
+        for item in yaml.safe_load(dev.read_text(encoding="utf-8")) or []:
+            q = str(item.get("question") or "").strip()
+            if q:
+                assert q not in text, item.get("id")
 
 
 def test_external_holdout_never_appears_in_prompts():

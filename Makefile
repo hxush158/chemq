@@ -31,7 +31,7 @@ PY         ?= uv run --quiet --no-project --with pyyaml python
 NZ_REPO    ?= $(HOME)/Projects/nz-power-pipeline
 
 .PHONY: help doctor doctor-w1 up down logs seed cases golden catalog reset psql sql \
-        install install-db install-rag install-agent install-all mcp agent agent-c ingest ingest-dry test eval eval-dry eval-rag eval-kb critic-lab runs-kb agg agg-vs runs lint clean duckdb-serve sync-nz-metrics check-nz-metrics test-snowflake cross-check review-golden
+        install install-db install-rag install-agent install-all mcp agent agent-c ingest ingest-dry test eval eval-dry eval-rag eval-kb critic-lab runs-kb agg agg-vs runs lint clean duckdb-serve sync-nz-metrics check-nz-metrics test-snowflake cross-check review-golden eval-router
 
 help:            ## 显示所有命令
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -157,6 +157,11 @@ eval-dry:        ## 不调 API，只自检评测集
 
 eval:            ## 跑评测  用法: make eval WEEK=1  （ENGINE=agent 换做法；SET=holdout 跑新题；HOLDOUT=/路径/文件.jsonl 用仓库外的题；REPORT=runs/xx.json 指定报告文件，默认 eval-report.json）
 	cd ai && $(QUERY_ENV) uv run python evals/run_eval.py --week $${WEEK:-1} --engine $${ENGINE:-pipeline} --set $${SET:-golden} $(if $(HOLDOUT),--file "$(abspath $(HOLDOUT))") --json "$(abspath $(or $(REPORT),eval-report.json))"
+
+eval-router:     ## Router 单独评测（只调 Router，便宜）：意图对不对、跑几次稳不稳  用法: make eval-router DOMAIN=nz_power FILE=domains/nz_power/eval/router_dev.yaml REPEAT=3 REPORT=runs/router-dev-base.json
+	@if [ -z "$(FILE)" ]; then echo '要指定 FILE=题目文件（router_dev.yaml 或 cases.yaml）'; exit 1; fi
+	@mkdir -p runs
+	cd ai && $(QUERY_ENV) uv run python evals/run_router.py --file "$(abspath $(FILE))" --repeat $${REPEAT:-1} $${ONLY:+--only $$ONLY} --json "$(abspath $(or $(REPORT),runs/router-latest.json))"
 
 check-holdout:   ## 最终测量前自检仓库外的 holdout：格式校验 + 题目没出现在任何提示词里（不调模型）  用法: make check-holdout DOMAIN=nz_power HOLDOUT=$HOME/路径/文件.jsonl
 	@if [ -z "$(HOLDOUT)" ]; then echo '要指定 HOLDOUT=/路径/文件.jsonl（用 $$HOME，不要用 ~）'; exit 1; fi

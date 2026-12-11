@@ -1,0 +1,47 @@
+# Router 开发题（12/7，方向 A 第 2 步）。Hui 写，改 Router 之前写好，先跑基线。
+# 只标意图，不需要答案：make eval-router 只调 Router，不查库。
+#
+# 这套题会被反复看结果，所以只能说明改的方向对不对；证明改进要靠 nz-power 的新 holdout。
+#
+# 出题约束：
+#   - 不要抄或改写 cases.yaml（golden）的题，节点 + 日期组合也避开 cases.yaml 和 router_examples.yaml 顶部列出的
+#   - RD01–RD07：要数字也要解释（mixed）。问法尽量各不相同：问含义、问怎么算、问为什么、问能不能这样理解、
+#     问是否包含某类、先描述一个数再问原因……不同句式、语序、长短都可以
+#   - RD08–RD09：对照题，只要数字（metric_query），但句子里带容易误判的词（例如 what / mean / average 之类）
+#   - RD10：对照题，只问概念、不要数字（knowledge_lookup）
+#   - 对照题是用来发现"改过头"：改完后不该把纯数字题也判成 mixed
+#   - 时间写具体日期或月份，数据覆盖区间见 coverage.yaml
+#
+# 跑法：
+#   make eval-router DOMAIN=nz_power FILE=domains/nz_power/eval/router_dev.yaml REPEAT=3 REPORT=runs/router-dev-base.json
+
+- id: RD01
+  intent: mixed
+  question: "What was the daily average electricity price across all nodes on 12 August 2026, and how is that average calculated?"
+- id: RD02
+  intent: mixed
+  question: "Explain what a trading period means, then tell me how many priced periods were recorded on 19 May 2026 across all nodes."
+- id: RD03
+  intent: mixed
+  question: "Could you pull up the total electricity generation for 15 August 2026? Why are these generation figures considered estimates?"
+- id: RD04
+  intent: mixed
+  question: "Can I interpret the generation-weighted average price as the simple average of electricity prices across nodes? What was its actual value on 21 July 2026?"
+- id: RD05
+  intent: mixed
+  question: "I would expect a normal day to have 48 trading periods. How many priced periods were recorded across all nodes on 27 September 2026, and how does daylight saving affect the count?"
+- id: RD06
+  intent: mixed
+  question: "How much electricity was generated on 18 August 2026? Does the generation breakdown by fuel type include battery storage?"
+- id: RD07
+  intent: mixed
+  question: "How many interim periods were recorded on 24 September 2026? I'm not sure what distinguishes an interim price from a final one."
+- id: RD08
+  intent: metric_query
+  question: "What was the mean daily electricity price across all nodes on 23 July 2026?"
+- id: RD09
+  intent: metric_query
+  question: "Which day in August 2026 had the highest daily average electricity price across all nodes?"
+- id: RD10
+  intent: knowledge_lookup
+  question: "Why doesn't New Zealand have a single national wholesale electricity price?"

@@ -169,7 +169,7 @@ ChemQ 重建服务库、重算标准答案后零 diff（N001 不在那 43 行里
 - holdout 暴露的问题（测量后再修，不算 holdout 分数）：说明加数值的题仍被判成纯取数（11/15 的 Router 修复没泛化）；中文问题被判成拒答（golden 没有中文题，覆盖缺口）；H002 分区平均没按 cross_node_average 算。
 - 已定（11/22）：先冻结系统，跑完 golden 3 次、Snowflake 一次、Agent 一次，再修上面的问题；Snowflake 和 Agent 只跑 golden，holdout 只测那一次。
 
-### W4 之后：方向 A 质量（12/6 定稿）
+### W4 之后：方向 A 质量（12/6 定稿；12/11 第 1、2 步完成）
 
 目的：缩小 golden 和 holdout 的差距（golden Intent 0.98 / 引用 0.93，holdout 0.65 / 0.22），讲出"测出差距 → 找根因 → 在最通用的一层修 → 用新题再测"的完整故事。
 
@@ -179,6 +179,16 @@ ChemQ 重建服务库、重算标准答案后零 diff（N001 不在那 43 行里
 4. 中文提问：已定先不做（对 NZ 雇主价值低）。
 5. 新 holdout：nz-power 出 15–20 题，题型比例和旧的接近，"数字加解释"适当多一些；和旧 holdout 一样隔离存放，只测一次，README 写明旧题和新题各自的来历。
 - 不在 A 里：Agent 的"没有数据"、"问一个答一个"、百分数（继续留在待办）。
+
+**交接（12/11，A 第 1、2 步完成）**
+- 做了什么：
+  - 第 1 步：字典 2026-12.1（nz-power `afedb2d`）按读者拆字段；chemq 用 domain.yaml 的 citable_dictionary 白名单，引用只取给用户看的字段（`a1b060c`）。
+  - 第 2 步：Router (b)。模型填 RouterOutput（scope + 两段原话证据和是/否），意图由 router.derive_intent() 用代码组合；scope 去掉了 chitchat（Hui 选 A：第一版把"写辞职信"和注入指令判成 chitchat，下游两者都拒答，不必区分）。
+  - 新量具 `make eval-router`：只调 Router，每题跑 N 次；set: holdout 的题跳过；router_intent 标出"Router 判对、拒答由 check_time 做"的题（N029、chem Q010）。
+  - Hui 写了 10 道开发题（router_dev.yaml，第一版误写成制造业指标，重写成 NZ 电力）。
+- 结果（Router 单独，每题 3 次）：NZ golden 改前 38/40（N038 1/3）→ 改后 40/40；开发题改前改后都是 10/10；chem 20/20。NZ 完整 golden 改后 40/40（intent / exec / refuse / citation 全 1.0）。
+- 注意：开发题改前就是 10/10，所以这次的改进证据只有 N038 一题；真正的证明要等新 holdout（holdout2.jsonl，19 题，还没打开过）。chem 完整 eval 没重跑（只跑了 Router）。
+- 下一步：第 3 步跨节点平均（不按节点逐个返回）→ make check-holdout → 用 holdout2 测一次。
 
 **交接（12/6，方向 A 定稿）**
 - 做了什么：选定 W4 之后的方向 A（质量），三个设计问题已定：Router 用 (b)、中文先不做、新 holdout 15–20 题。

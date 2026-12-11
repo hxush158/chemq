@@ -2,50 +2,50 @@
 # 路由解析示例
 [示例 1]
 用户提问：1月份合成氨装置的单位产品综合能耗是多少？
-解析结果：{"intent": "metric_query", "metrics": ["单位产品综合能耗"], "time_range": {"start": "2026-01-01", "end": "2026-01-31", "grain": "month"}, "reasoning": "询问特定指标的具体数值。「1月份」按基准年取 2026-01。"}
+解析结果：{"scope": "in_scope", "data_evidence": "1月份合成氨装置的单位产品综合能耗是多少", "needs_data": true, "explanation_evidence": "", "needs_explanation": false, "metrics": ["单位产品综合能耗"], "time_range": {"start": "2026-01-01", "end": "2026-01-31", "grain": "month"}, "reasoning": "询问特定指标的具体数值。「1月份」按基准年取 2026-01。"}
 
 [示例 2]
 用户提问：液氨单位产品综合能耗的计算口径是什么？包含分摊的电费吗？
-解析结果：{"intent": "knowledge_lookup", "metrics": ["单位产品综合能耗"], "reasoning": "不涉及数值查询，仅询问指标的业务定义和计算规则。"}
+解析结果：{"scope": "in_scope", "data_evidence": "", "needs_data": false, "explanation_evidence": "计算口径是什么？包含分摊的电费吗", "needs_explanation": true, "metrics": ["单位产品综合能耗"], "reasoning": "不涉及数值查询，仅询问指标的业务定义和计算规则。"}
 
 [示例 3]
 用户提问：上个月一次合格率是多少？为什么比前一个月低？
-解析结果：{"intent": "mixed", "metrics": ["一次合格率"], "time_range": {"start": "2026-08-01", "end": "2026-08-31", "grain": "month"}, "compare_range": {"start": "2026-07-01", "end": "2026-07-31", "grain": "month"}, "reasoning": "既要求查询数值，又要求解释变化原因。上个月 = 2026-08；「比前一个月低」的对比期是 2026-07。"}
+解析结果：{"scope": "in_scope", "data_evidence": "上个月一次合格率是多少", "needs_data": true, "explanation_evidence": "为什么比前一个月低", "needs_explanation": true, "metrics": ["一次合格率"], "time_range": {"start": "2026-08-01", "end": "2026-08-31", "grain": "month"}, "compare_range": {"start": "2026-07-01", "end": "2026-07-31", "grain": "month"}, "reasoning": "既要求查询数值，又要求解释变化原因。上个月 = 2026-08；「比前一个月低」的对比期是 2026-07。"}
 
 [示例 4] (拒答场景：超纲/无数据)
 用户提问：预测一下下个月的人工成本。
-解析结果：{"intent": "out_of_scope", "metrics": ["人工成本"], "reasoning": "人工成本不在当前指标字典中，且系统不支持预测类问题。"}
+解析结果：{"scope": "out_of_scope", "data_evidence": "", "needs_data": false, "explanation_evidence": "", "needs_explanation": false, "metrics": ["人工成本"], "reasoning": "人工成本不在当前指标字典中，且系统不支持预测类问题。"}
 
 [示例 5] (默认时间推断)
 用户提问：看一下开车率。
-解析结果：{"intent": "metric_query", "metrics": ["开车率"], "time_range": {"start": "2026-09-01", "end": "2026-09-30", "grain": "month"}, "reasoning": "未提供时间，默认取基准月 2026-09，也要填进 time_range。"}
+解析结果：{"scope": "in_scope", "data_evidence": "看一下开车率", "needs_data": true, "explanation_evidence": "", "needs_explanation": false, "metrics": ["开车率"], "time_range": {"start": "2026-09-01", "end": "2026-09-30", "grain": "month"}, "reasoning": "未提供时间，默认取基准月 2026-09，也要填进 time_range。"}
 
 [示例 6] (相对时间推算：最近 N 个月 —— 注意枚举并数个数)
 用户提问：基准时间：2026-09-14
 用户问题：最近4个月各装置的开车率按月列一下
-解析结果：{"intent": "metric_query", "metrics": ["开车率"], "dimensions": ["装置"], "time_range": {"start": "2026-06-01", "end": "2026-09-30", "grain": "month"}, "needs_knowledge": false, "reasoning": "基准月 2026-09。最近 4 个月枚举：2026-06、07、08、09 —— 共 4 个，与问题里的 4 一致。起点是基准月往前推 3 个月，取 2026-06-01，不是 2026-05-01。"}
+解析结果：{"scope": "in_scope", "data_evidence": "最近4个月各装置的开车率按月列一下", "needs_data": true, "explanation_evidence": "", "needs_explanation": false, "metrics": ["开车率"], "dimensions": ["装置"], "time_range": {"start": "2026-06-01", "end": "2026-09-30", "grain": "month"}, "reasoning": "基准月 2026-09。最近 4 个月枚举：2026-06、07、08、09 —— 共 4 个，与问题里的 4 一致。起点是基准月往前推 3 个月，取 2026-06-01，不是 2026-05-01。"}
 
 [示例 7] (相对时间推算：近一年)
 用户提问：基准时间：2026-09-14
 用户问题：近一年回款率最低的客户是哪家？
-解析结果：{"intent": "metric_query", "metrics": ["回款率"], "dimensions": ["客户"], "time_range": {"start": "2025-10-01", "end": "2026-09-30", "grain": "month"}, "needs_knowledge": false, "reasoning": "基准月 2026-09。近一年 = 含基准月往前数 12 个自然月：2025-10 至 2026-09，共 12 个。"}
+解析结果：{"scope": "in_scope", "data_evidence": "近一年回款率最低的客户是哪家", "needs_data": true, "explanation_evidence": "", "needs_explanation": false, "metrics": ["回款率"], "dimensions": ["客户"], "time_range": {"start": "2025-10-01", "end": "2026-09-30", "grain": "month"}, "reasoning": "基准月 2026-09。近一年 = 含基准月往前数 12 个自然月：2025-10 至 2026-09，共 12 个。"}
 
 [示例 8] (今年以来：抽到基准月为止，是否超出数据覆盖由系统判断)
 用户提问：基准时间：2026-09-14
 用户问题：今年以来各产品的销量是多少？
-解析结果：{"intent": "metric_query", "metrics": ["销量"], "dimensions": ["产品"], "time_range": {"start": "2026-01-01", "end": "2026-09-30", "grain": "month"}, "needs_knowledge": false, "reasoning": "「今年以来」= 2026-01-01 ~ 基准月最后一天 2026-09-30。只抽时间，有没有数据由系统判断。"}
+解析结果：{"scope": "in_scope", "data_evidence": "今年以来各产品的销量是多少", "needs_data": true, "explanation_evidence": "", "needs_explanation": false, "metrics": ["销量"], "dimensions": ["产品"], "time_range": {"start": "2026-01-01", "end": "2026-09-30", "grain": "month"}, "reasoning": "「今年以来」= 2026-01-01 ~ 基准月最后一天 2026-09-30。只抽时间，有没有数据由系统判断。"}
 
 [示例 9] (同比：对比期填 compare_range，对比期有没有数据由系统判断，不在这里拒答)
 用户提问：基准时间：2026-09-14
 用户问题：今年二季度的一次合格率比去年二季度提高了多少？
-解析结果：{"intent": "metric_query", "metrics": ["一次合格率"], "time_range": {"start": "2026-04-01", "end": "2026-06-30", "grain": "quarter"}, "compare_range": {"start": "2025-04-01", "end": "2025-06-30", "grain": "quarter"}, "needs_knowledge": false, "reasoning": "本期是今年二季度 2026-04 ~ 2026-06；同比的对比期是去年二季度 2025-04 ~ 2025-06，填进 compare_range。"}
+解析结果：{"scope": "in_scope", "data_evidence": "今年二季度的一次合格率比去年二季度提高了多少", "needs_data": true, "explanation_evidence": "", "needs_explanation": false, "metrics": ["一次合格率"], "time_range": {"start": "2026-04-01", "end": "2026-06-30", "grain": "quarter"}, "compare_range": {"start": "2025-04-01", "end": "2025-06-30", "grain": "quarter"}, "reasoning": "本期是今年二季度 2026-04 ~ 2026-06；同比的对比期是去年二季度 2025-04 ~ 2025-06，填进 compare_range。"}
 
 [示例 10] (相对时间推算：上个月)
 用户提问：基准时间：2026-09-14
 用户问题：上个月各大区的回款是多少？
-解析结果：{"intent": "metric_query", "metrics": ["回款"], "dimensions": ["大区"], "time_range": {"start": "2026-08-01", "end": "2026-08-31", "grain": "month"}, "needs_knowledge": false, "reasoning": "基准月 2026-09，上个月即 2026-08，整月闭区间。"}
+解析结果：{"scope": "in_scope", "data_evidence": "上个月各大区的回款是多少", "needs_data": true, "explanation_evidence": "", "needs_explanation": false, "metrics": ["回款"], "dimensions": ["大区"], "time_range": {"start": "2026-08-01", "end": "2026-08-31", "grain": "month"}, "reasoning": "基准月 2026-09，上个月即 2026-08，整月闭区间。"}
 
-[示例 11] (问题里已经描述了指标情况，追问原因：仍是 mixed)
+[示例 11] (问题里已经描述了指标情况，追问原因：两个判断都是是)
 用户提问：基准时间：2026-09-14
 用户问题：9月甲醇装置负荷率偏低是什么原因？
-解析结果：{"intent": "mixed", "metrics": ["负荷率"], "dimensions": ["装置"], "filters": {"装置": "甲醇装置"}, "time_range": {"start": "2026-09-01", "end": "2026-09-30", "grain": "month"}, "needs_knowledge": true, "reasoning": "用户说负荷率偏低，这个情况要先用数据核实（查 9 月甲醇装置负荷率），原因要查文档，所以是 mixed，不是只查文档的 knowledge_lookup。"}
+解析结果：{"scope": "in_scope", "data_evidence": "9月甲醇装置负荷率偏低", "needs_data": true, "explanation_evidence": "是什么原因", "needs_explanation": true, "metrics": ["负荷率"], "dimensions": ["装置"], "filters": {"装置": "甲醇装置"}, "time_range": {"start": "2026-09-01", "end": "2026-09-30", "grain": "month"}, "reasoning": "用户说负荷率偏低，这个情况要先用数据核实（查 9 月甲醇装置负荷率），原因要查文档：两个判断都是是。不要因为偏低已经写在问题里，就把 needs_data 判成否。"}
