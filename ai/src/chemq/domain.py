@@ -138,6 +138,11 @@ class Domain:
         return self.eval_dir / "holdout.jsonl"
 
     @property
+    def dev_path(self) -> Path:
+        """开发题（cases.yaml 里 set: dev）：复现问题、调规则用，和 golden 分开计分（12/22，方向 A 第 3 步）。"""
+        return self.eval_dir / "dev.jsonl"
+
+    @property
     def kb_golden_path(self) -> Path:
         return self.eval_dir / "kb_golden.jsonl"
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """用参考 SQL 跑一遍数据库，把标准答案写进领域包的 eval/golden.jsonl 和 eval/holdout.jsonl。
 
-题目在 eval/cases.yaml（每道题标 set: golden | holdout）。这个脚本只负责执行和生成，不含任何领域内容。
+题目在 eval/cases.yaml（每道题标 set: golden | holdout | dev）。dev 是开发题：复现问题、调规则用，不算 golden 分数。这个脚本只负责执行和生成，不含任何领域内容。
 
 为什么不手写标准答案：手写会错，而且改了造数配置（data/seed.yaml）重新生成数据后就全失效。
 这个脚本让"评测集"和"数据"永远同步 —— 数据变了，重跑一次就行。
@@ -24,7 +24,7 @@ EVAL_DIR = domain().eval_dir
 CASES_FILE = EVAL_DIR / "cases.yaml"
 OUT = domain().golden_path
 HOLDOUT = domain().holdout_path
-SETS = {"golden": OUT, "holdout": HOLDOUT}
+SETS = {"golden": OUT, "holdout": HOLDOUT, "dev": domain().dev_path}
 
 
 def load_cases(path: Path = CASES_FILE) -> dict[str, list[dict]]:
@@ -78,6 +78,8 @@ def main() -> None:
     groups = load_cases()
     built = {name: _build(cases) for name, cases in groups.items()}
     for name, path in SETS.items():
+        if name == "dev" and not groups[name] and not path.exists():
+            continue              # 没有开发题的领域（chem）不生成空的 dev.jsonl
         _write(path, built[name])
         print(f"wrote {len(groups[name])} cases -> {path}")
 

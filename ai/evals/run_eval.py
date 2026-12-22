@@ -38,6 +38,7 @@ from chemq.result_text import cell_to_text  # noqa: E402
 
 GOLDEN = domain().golden_path
 HOLDOUT = domain().holdout_path
+DEV = domain().dev_path
 TOL_PCT = 0.5   # 数值容差 0.5%：浮点和四舍五入的差异不算错
 
 # 每类断言从第几周起「到期」。没到期的不计分、不算失败，只记为 pending。
@@ -462,8 +463,9 @@ def main() -> int:
     ap.add_argument("--effort", choices=["low", "medium", "high", "xhigh", "max"],
                     help="output_config.effort。Haiku 4.5 不支持")
     ap.add_argument("--label", help="这次运行的名字，写进报告，对比时用")
-    ap.add_argument("--set", dest="case_set", choices=["golden", "holdout"], default="golden",
-                    help="golden=主评测 20 题（默认）；holdout=W4 新题验证集，跑完不许再拿来调规则")
+    ap.add_argument("--set", dest="case_set", choices=["golden", "holdout", "dev"], default="golden",
+                    help="golden=主评测（默认）；holdout=新题验证集，跑完不许再拿来调规则；"
+                         "dev=开发题（复现问题、调规则用，不算分数）")
     ap.add_argument("--file", type=Path, 
                     help="从仓库外的文件读题（holdout 交付用），不读 golden/holdout.jsonl")
     ap.add_argument("--engine", choices=["pipeline", "agent"], default="pipeline",
@@ -477,9 +479,7 @@ def main() -> int:
         os.environ["CHEMQ_EFFORT"] = args.effort
 
     typed = (domain().config.get("eval") or {}).get("tolerance") == "typed"
-    case_path = args.file or (
-        HOLDOUT if args.case_set == "holdout" else GOLDEN
-    )
+    case_path = args.file or {"holdout": HOLDOUT, "dev": DEV}.get(args.case_set, GOLDEN)
     try:
         case_path = case_path.resolve()
         # 解析和哈希使用同一份字节，避免评测期间文件变化导致报告记错版本。

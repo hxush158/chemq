@@ -4,6 +4,7 @@ import json
 import pytest
 
 from chemq import router
+from chemq.config import settings
 from chemq.domain import domain
 from chemq.text2sql import system_role
 
@@ -17,6 +18,18 @@ def _golden_questions() -> list[str]:
 @pytest.mark.parametrize("q", _golden_questions())
 def test_router_examples_do_not_contain_golden_questions(q):
     assert q not in router.FEW_SHOT_EXAMPLES
+
+
+def test_dev_questions_never_appear_in_prompts():
+    """12/22：开发题（set: dev）也不能写进提示词和示例，否则复现出来的只是背题。"""
+    dev = domain().dev_path
+    if not dev.exists():
+        pytest.skip("这个领域没有开发题")
+    prompts = [router.SYSTEM_ROLE, router.FEW_SHOT_EXAMPLES, system_role(settings().sql_dialect)]
+    for line in dev.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            case = json.loads(line)
+            assert not any(case["question"] in p for p in prompts), case["id"]
 
 
 def test_router_treats_described_metric_plus_why_as_mixed():
@@ -110,8 +123,6 @@ def test_external_holdout_never_appears_in_prompts():
     from pathlib import Path
 
     from chemq import agents, kb_answer, tools
-    from chemq.config import settings
-    from chemq.text2sql import system_role
 
     path = os.environ.get("CHEMQ_HOLDOUT_FILE")
     if not path:

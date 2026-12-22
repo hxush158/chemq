@@ -21,7 +21,7 @@ def test_cases_file_loads_and_ids_are_unique():
     assert groups["golden"], "golden 一道题都没有"
 
 
-@pytest.mark.parametrize("name", ["golden", "holdout"])
+@pytest.mark.parametrize("name", ["golden", "holdout", "dev"])
 def test_generated_jsonl_matches_cases(name):
     path = bg.SETS[name]
     if not path.exists():

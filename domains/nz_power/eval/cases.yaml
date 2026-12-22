@@ -438,3 +438,72 @@
   assert_type: sql_and_citation
   sql: SELECT weighted_avg_price AS v FROM mart_daily_generation_weighted_price WHERE island = 'SI' AND fuel = 'Wind' AND trading_date = DATE '2026-09-09'
   must_contain: [[supply-side, supply side]]
+
+# ---------- 开发题（set: dev，12/22 方向 A 第 3 步）----------
+# 用途：复现"跨节点平均没按 cross_node_average 算 / 按节点逐个返回"。golden 里 3 道同类题（N0xx 南岛、USI 一周、N038）
+# 问法都带 "across … nodes"，全对；这里换问法：只说区域名、按 region、按岛分组、两岛对比、"mean"、整月。
+# 不算 golden 分数：make eval DOMAIN=nz_power SET=dev。调规则会反复看它们的结果，所以证明改进还是靠 holdout2。
+# 节点 + 日期避开 golden、router_examples.yaml 顶部的组合和演示示例（UNI 8/3）。
+# 单行题 k = 节点数、v = 平均价（和 golden 同一写法）；分组题 k = 组、v = 平均价。
+- set: dev
+  id: D01
+  method: zone = LNI（v_dim_node）在 2026-06-21 的 mart_current_price 行直接平均，保留 2 位，并数节点数
+  week: 6
+  difficulty: medium
+  intent: metric_query
+  metrics: [Period price]
+  question: What was the average price in the Lower North Island zone on 21 June 2026?
+  sql: SELECT count(DISTINCT p.node_id) AS k, round(avg(p.price_nzd_per_mwh), 2) AS v FROM mart_current_price p JOIN v_dim_node n ON n.node_id = p.node_id WHERE n.zone = 'LNI' AND p.trading_date = DATE '2026-06-21'
+  notes_must_contain: [unweighted]
+- set: dev
+  id: D02
+  method: region = 'Taranaki (Powerco)'（v_dim_node）在 2026-06-09 的 mart_current_price 行直接平均，保留 2 位，并数节点数
+  week: 6
+  difficulty: medium
+  intent: metric_query
+  metrics: [Period price]
+  question: What was the average spot price in the Taranaki region on 9 June 2026?
+  sql: SELECT count(DISTINCT p.node_id) AS k, round(avg(p.price_nzd_per_mwh), 2) AS v FROM mart_current_price p JOIN v_dim_node n ON n.node_id = p.node_id WHERE n.region = 'Taranaki (Powerco)' AND p.trading_date = DATE '2026-06-09'
+  notes_must_contain: [unweighted]
+- set: dev
+  id: D03
+  method: 2026-05-11 按 island（v_dim_node）分组，各组 mart_current_price 行直接平均，保留 2 位；每个岛一行
+  week: 6
+  difficulty: medium
+  intent: metric_query
+  metrics: [Period price]
+  dimensions: [island]
+  question: Give me the average price for each island on 11 May 2026.
+  sql: SELECT n.island AS k, round(avg(p.price_nzd_per_mwh), 2) AS v FROM mart_current_price p JOIN v_dim_node n ON n.node_id = p.node_id WHERE p.trading_date = DATE '2026-05-11' GROUP BY n.island ORDER BY k
+  notes_must_contain: [unweighted]
+- set: dev
+  id: D04
+  method: 2026-08-03 ~ 2026-08-09 按 island 分组，各组 mart_current_price 行直接平均（多天也直接平均所有行，不先算日均价），保留 2 位；每个岛一行
+  week: 6
+  difficulty: hard
+  intent: metric_query
+  metrics: [Period price]
+  dimensions: [island]
+  question: Compare the average price of the North Island and the South Island from 3 to 9 August 2026.
+  sql: SELECT n.island AS k, round(avg(p.price_nzd_per_mwh), 2) AS v FROM mart_current_price p JOIN v_dim_node n ON n.node_id = p.node_id WHERE p.trading_date BETWEEN DATE '2026-08-03' AND DATE '2026-08-09' GROUP BY n.island ORDER BY k
+  notes_must_contain: [unweighted]
+- set: dev
+  id: D05
+  method: zone = UNI 在 2026-06-01 ~ 2026-06-07 的 mart_current_price 行直接平均，保留 2 位，并数节点数
+  week: 6
+  difficulty: medium
+  intent: metric_query
+  metrics: [Period price]
+  question: What was the mean spot price in the Upper North Island during the first week of June 2026?
+  sql: SELECT count(DISTINCT p.node_id) AS k, round(avg(p.price_nzd_per_mwh), 2) AS v FROM mart_current_price p JOIN v_dim_node n ON n.node_id = p.node_id WHERE n.zone = 'UNI' AND p.trading_date BETWEEN DATE '2026-06-01' AND DATE '2026-06-07'
+  notes_must_contain: [unweighted]
+- set: dev
+  id: D06
+  method: region = 'Wellington (Wellington Electricity)' 在 2026-08 整月的 mart_current_price 行直接平均，保留 2 位，并数节点数
+  week: 6
+  difficulty: medium
+  intent: metric_query
+  metrics: [Period price]
+  question: What was the average price for the Wellington region in August 2026?
+  sql: SELECT count(DISTINCT p.node_id) AS k, round(avg(p.price_nzd_per_mwh), 2) AS v FROM mart_current_price p JOIN v_dim_node n ON n.node_id = p.node_id WHERE n.region = 'Wellington (Wellington Electricity)' AND p.trading_date BETWEEN DATE '2026-08-01' AND DATE '2026-08-31'
+  notes_must_contain: [unweighted]
