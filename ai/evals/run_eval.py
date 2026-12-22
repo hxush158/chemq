@@ -533,7 +533,9 @@ def main() -> int:
         except Exception as e:  # noqa: BLE001
             rep.failures.append({"id": c["id"], "error": repr(e)})
             mark = "x"
-        print(f"  {mark} {c['id']} {c['question'][:34]}")
+        # 12/22：仓库外的题（--file，holdout）只打印题号。holdout2 测量时进度行带着题目开头，
+        # 输出贴进对话就等于把题目给了出去。报告文件里照旧有全文，它放在隔离目录里。
+        print(f"  {mark} {c['id']}" + ("" if args.file else f" {c['question'][:34]}"))
 
     if args.dry:
         bad = len(rep.failures)
@@ -565,7 +567,9 @@ def main() -> int:
     if real_failures:
         print("\n真正未通过（本周该做到却没做到）:")
         for f in real_failures[:10]:
-            print("  -", json.dumps(f, ensure_ascii=False)[:160])
+            shown = ({k: f[k] for k in ("id", "expected_intent", "got_intent") if k in f}
+                     if args.file else f)
+            print("  -", json.dumps(shown, ensure_ascii=False)[:160])
     elif not rep.errors:
         print("\n本周该做到的全部通过 ✓")
 

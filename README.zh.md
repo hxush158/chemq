@@ -15,10 +15,11 @@
 | golden 40 题 · 固定流程 · DuckDB，3 次平均 | 0.98 | 1.00 | 1.00 | 0.93 |
 | golden · 固定流程 · Snowflake | 1.00 | 1.00 | 1.00 | 1.00 |
 | golden · Agent · DuckDB | 0.70 | 0.83 | 1.00 | 0.00（设计上无法引用） |
-| **holdout 20 题 · 固定流程 · DuckDB（只测一次）** | **0.65** | **0.79（11/14）** | **1.00** | **0.22** |
+| **holdout 1 · 20 题 · 固定流程 · DuckDB（2026-11-17，只测一次）** | **0.65** | **0.79（11/14）** | **1.00** | **0.22** |
+| **holdout 2 · 19 题 · 固定流程 · DuckDB（2026-12-22，修复后用新题只测一次）** | **0.95** | **1.00（15/15）** | **1.00** | **0.90** |
 
-holdout 首次判分为 5/14，因答案文件格式错误重新判分一次（数值未改、未重新调用模型），两个分数都公开。
-golden 是调规则用的题，接近满分在预期之内；holdout 才是真实水平。题集设计、标准答案的四道检查、重新判分的细节和差距分析见英文版 [Evaluation](README.md#evaluation--nz-electricity-domain)。
+holdout 1 首次判分为 5/14，因答案文件格式错误重新判分一次（数值未改、未重新调用模型），两个分数都公开。
+golden 是调规则用的题，接近满分在预期之内；holdout 才是真实水平。holdout 1 之后按根因修了路由（模型给两个带原文证据的是/否判断，意图由代码组合）和指标字典（按读者拆字段），再用一套新题 holdout 2 测一次；唯一答错的仍是"数字加一句很短的追问"这一类。题集设计、标准答案的四道检查、重新判分的细节和差距分析见英文版 [Evaluation](README.md#evaluation--nz-electricity-domain)。
 
 数据来源：www.emi.ea.govt.nz provided by the Electricity Authority (New Zealand)，CC BY 4.0 许可。
 
