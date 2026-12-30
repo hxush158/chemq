@@ -180,6 +180,15 @@ ChemQ 重建服务库、重算标准答案后零 diff（N001 不在那 43 行里
 5. 新 holdout：nz-power 出 15–20 题，题型比例和旧的接近，"数字加解释"适当多一些；和旧 holdout 一样隔离存放，只测一次，README 写明旧题和新题各自的来历。
 - 不在 A 里：Agent 的"没有数据"、"问一个答一个"、百分数（继续留在待办）。
 
+**交接（12/30，复现并修了 H213 这一类）**
+- 新开发题 RD11–RD22（router_dev.yaml，Claude 写）："数字 + 短追问"，中文 6 道、英文 3 道，加 3 道中文对照。基线 0.72，两个根因：
+  1. 英文 Router 模板写着 "the user's English question"，模型把中文题判成 out_of_scope（"accepts English questions only"）。
+     修：中英模板都去掉语言限定，加一句"提问语言永远不是 out_of_scope 的理由"（回答语言仍由领域包决定）。holdout2 中文 4 对 3 也是这个原因碰运气。
+  2. "Final or interim?" 数据能显示状态，模型判成纯取数。Hui 定 A：问一个值的状态或类别（final/interim、估算/上报、包含/排除）也算要解释。
+- 结果（Router 单独，每题 3 次）：开发题 22/22（对照题没被带歪）、NZ golden + dev 46/46、chem 20/20。
+- 没做：NZ 完整 golden（make eval）还没跑；这次改进没有新 holdout 证明（holdout2 已用掉），要证明得请 nz-power 出 holdout3。
+- 下一步：跑 NZ 完整 golden 确认后提交；之后项目停在稳定点（1/11 入职 AA）。
+
 **交接（12/22，方向 A 完成）**
 - 第 3 步：6 道跨节点平均开发题（cases.yaml 的 set: dev，make eval SET=dev），换问法后全对，没能复现，没有改规则（`28ebe11`）。
 - holdout2 测量：冻结在 `28ebe11`，make check-holdout 通过后只测一次。intent 0.95（18/19）、exec 1.00（15/15）、refuse 1.00（2/2）、citation 0.90（9/10），n_errors 0。

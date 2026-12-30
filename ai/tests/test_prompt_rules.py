@@ -149,3 +149,27 @@ def test_demo_examples_are_not_golden_questions():
     assert examples
     golden = {json.loads(x)["question"] for x in d.golden_path.read_text(encoding="utf-8").splitlines() if x.strip()}
     assert not set(examples) & golden
+
+
+@pytest.mark.parametrize("locale, phrase", [
+    ("en", "The language of a question never makes it out_of_scope"),
+    ("zh", "问题用什么语言，永远不是判 out_of_scope 的理由"),
+])
+def test_router_never_refuses_a_question_for_its_language(locale, phrase):
+    """12/30 RD15、RD20、RD22：英文模板写着 "the user's English question"，模型把中文题判成 out_of_scope，
+    理由是 "The system accepts English questions only"。回答语言由领域包决定，提问语言不限。"""
+    from chemq.prompts import PROMPTS_DIR
+    text = (PROMPTS_DIR / locale / "router_role.md").read_text(encoding="utf-8")
+    assert phrase in text
+    assert "English question" not in text and "中文问题" not in text
+
+
+@pytest.mark.parametrize("locale, phrase", [
+    ("en", "Asking which status or kind a value is"),
+    ("zh", "问一个值属于哪种状态或类别"),
+])
+def test_status_questions_count_as_explanation(locale, phrase):
+    """12/30 RD17 "Final or interim?"（holdout2 H213 同类）：数据能显示状态，模型就判成纯取数。
+    Hui 定 A：问状态也算要解释 —— 用户要知道"interim 以后可能被修正"，不只是一个标签。"""
+    from chemq.prompts import PROMPTS_DIR
+    assert phrase in (PROMPTS_DIR / locale / "router_role.md").read_text(encoding="utf-8")

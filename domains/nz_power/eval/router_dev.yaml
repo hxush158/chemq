@@ -45,3 +45,44 @@
 - id: RD10
   intent: knowledge_lookup
   question: "Why doesn't New Zealand have a single national wholesale electricity price?"
+
+# ---------- RD11–RD22（12/30，Claude 写）：复现 holdout2 H213 这一类 ----------
+# "数字 + 一句很短的追问"，中文为主，英文换几种短问法；追问都能用指标字典回答（价格版本、时段数、估算、单位、电池、负电价）。
+# holdout2 已用掉，可以按它的错题类型出题，但不抄原题；节点避开 golden、router_examples 和 holdout2 进度行里出现过的。
+# RD20–RD22 是对照：中文纯取数、中文对比、中文纯概念，用来发现"改过头"。
+- id: RD11
+  intent: mixed
+  question: "2026 年 8 月 5 日 MAN2201 的最高价是多少？这个价格以后还会变吗？"
+- id: RD12
+  intent: mixed
+  question: "SWN2201 在 2026 年 6 月 12 日有几个交易时段有价格？为什么不是 48 个？"
+- id: RD13
+  intent: mixed
+  question: "2026 年 7 月南岛风电一共发了多少电？这些数是电厂自己报的吗？"
+- id: RD14
+  intent: mixed
+  question: "2026 年 5 月 20 日 HWB2201 的日均价是多少，NZD/MWh 是什么意思？"
+- id: RD15
+  intent: mixed
+  question: "列一下 2026 年 9 月 3 日北岛各燃料的发电量，电池算在里面吗？"
+- id: RD16
+  intent: mixed
+  question: "CYD2201 在 2026 年 4 月 18 日的最低价是多少？要是负数，负电价是真的吗？"
+- id: RD17
+  intent: mixed
+  question: "What was the daily average price at ARA2201 on 22 July 2026? Final or interim?"
+- id: RD18
+  intent: mixed
+  question: "Give me TKU2201's highest price on 30 April 2026 — does 'highest' mean a single half-hour?"
+- id: RD19
+  intent: mixed
+  question: "How much did geothermal plants generate in the North Island on 14 September 2026; are those numbers estimates?"
+- id: RD20
+  intent: metric_query
+  question: "2026 年 6 月 25 日 STK2201 的日均价是多少？"
+- id: RD21
+  intent: metric_query
+  question: "2026 年 8 月北岛和南岛哪个平均电价更高？"
+- id: RD22
+  intent: knowledge_lookup
+  question: "interim 价格和 final 价格有什么区别？"
