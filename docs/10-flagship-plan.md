@@ -180,6 +180,14 @@ ChemQ 重建服务库、重算标准答案后零 diff（N001 不在那 43 行里
 5. 新 holdout：nz-power 出 15–20 题，题型比例和旧的接近，"数字加解释"适当多一些；和旧 holdout 一样隔离存放，只测一次，README 写明旧题和新题各自的来历。
 - 不在 A 里：Agent 的"没有数据"、"问一个答一个"、百分数（继续留在待办）。
 
+**交接（12/31，holdout3 测完）**
+- holdout3（nz-power 出题，19 题，中文 7 道）冻结在 `c2caf4c` 只测一次：intent 0.95、exec 1.00、refuse 1.00、citation 0.80，n_errors 0。和 holdout2 持平。
+- 两道错题（nz-power 按报告分析，没给原题）：H311 路由对、SQL 对、没有引用；H312 问状态（能从同一查询的 0 推出是最终价）被判成纯取数。
+- 用同类开发题 D07–D10（中英各两道）复现：Router 3 次全对，完整流程一次全对 —— 没复现，按"看不到原因不乱改"记为已知局限。
+- 采纳 nz-power 建议：引用类题在报告里记引用条数和每组 must_contain 是否命中（不含原文）。表头对仓库外文件显示"仓库外文件"。
+- Waipori 两个 plant code 只差大小写（LSI 水电 plant_count 多 1）：holdout3 没受影响；nz-power 之后修，届时重建服务库、重生成 golden。
+- 项目停在这里（1/11 入职 AA）。以后如果继续：同一批开发题多跑几次找偶发错误，或出更大的新题集。
+
 **交接（12/30，复现并修了 H213 这一类）**
 - 新开发题 RD11–RD22（router_dev.yaml，Claude 写）："数字 + 短追问"，中文 6 道、英文 3 道，加 3 道中文对照。基线 0.72，两个根因：
   1. 英文 Router 模板写着 "the user's English question"，模型把中文题判成 out_of_scope（"accepts English questions only"）。

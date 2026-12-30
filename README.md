@@ -20,7 +20,7 @@ One engine, two domains. The same code answers questions about a chemical plant 
 |---|---|
 | Domains | Chemical manufacturing (synthetic, PostgreSQL) · NZ electricity market (EMI data, DuckDB and Snowflake) |
 | Answering engines | Fixed pipeline (the production path) · Claude Agent SDK analyst with the same tools |
-| NZ evaluation | Golden set (40 questions, used for tuning): execution accuracy 1.00 · First holdout (20 questions, measured once): routing 0.65, citation 0.22 · After root-cause fixes, a fresh holdout (19 questions, measured once): routing 0.95, execution 1.00, citation 0.90 — [details](#evaluation--nz-electricity-domain) |
+| NZ evaluation | Golden set (40 questions, used for tuning): execution accuracy 1.00 · First holdout (20 questions, measured once): routing 0.65, citation 0.22 · After root-cause fixes, two fresh holdouts (19 questions each, each measured once): routing 0.95 both times, execution 1.00 both times, citation 0.90 and 0.80 — [details](#evaluation--nz-electricity-domain) |
 | Deployment | FastAPI + Streamlit in one container on Azure Container Apps, image built in the cloud and tagged with the commit id |
 | Stack | Python · Anthropic API (Haiku router, Sonnet text-to-SQL) · sqlglot · PostgreSQL + pgvector · DuckDB · Snowflake · Bedrock Titan embeddings · FastAPI · Streamlit · Docker · Azure |
 
@@ -96,6 +96,7 @@ The same engine runs a second domain pack: New Zealand wholesale electricity pri
 | Golden | 40: 22 numeric · 3 no-data · 6 refusal · 4 definition · 5 numeric + explanation | Drafted by Claude, reviewed by me | Reference SQL executed on DuckDB | Tuning — run as often as needed |
 | Holdout 1 | 20: 6 numeric · 1 no-data · 4 refusal · 2 definition · 7 numeric + explanation | Me, independently | Computed from the raw EMI files in the companion data-pipeline project, not through this repo's serving layer or SQL | Measured **once** (2026-11-17); never used for tuning; kept outside this repository |
 | Holdout 2 | 19: 5 numeric · 2 no-data · 2 refusal · 2 definition · 8 numeric + explanation (4 asked in Chinese) | Me, independently, after the fixes below; not paraphrases of golden or holdout 1 | Same as holdout 1 | Measured **once** (2026-12-22) on a frozen commit; kept outside this repository |
+| Holdout 3 | 19: 5 numeric · 2 no-data · 2 refusal · 2 definition · 8 numeric + explanation (7 asked in Chinese; status follow-ups among them) | Me, independently, after the 2026-12-30 fixes; not paraphrases of golden, development questions or earlier holdouts | Same as holdout 1 | Measured **once** (2026-12-31) on a frozen commit; kept outside this repository |
 
 Definition and explanation questions must cite metric-dictionary entries and contain required terms.
 
@@ -117,6 +118,7 @@ Numbers are compared with a typed tolerance (integers exact; 1–2 decimals with
 | Golden · agent · DuckDB | 0.70 | 0.83 | 1.00 | 0.00 ¹ |
 | **Holdout 1 · pipeline · DuckDB (2026-11-17)** | **0.65** | **0.79 (11/14)** ² | **1.00** | **0.22 (2/9)** |
 | **Holdout 2 · pipeline · DuckDB (2026-12-22, commit `28ebe11`)** | **0.95 (18/19)** | **1.00 (15/15)** | **1.00 (2/2)** | **0.90 (9/10)** |
+| **Holdout 3 · pipeline · DuckDB (2026-12-31, commit `c2caf4c`)** | **0.95 (18/19)** | **1.00 (15/15)** | **1.00 (2/2)** | **0.80 (8/10)** |
 
 A 40-question golden run costs about US$0.45–0.51 (about 1.2 ¢ per question) with p95 latency of about 10 s on DuckDB and 15 s on Snowflake; the agent run cost US$1.38.
 
@@ -148,6 +150,14 @@ Holdout 2 then scored 18 of 19: every number, refusal and no-data case was right
 Two cautions. Nineteen questions is a small sample: one question moves intent by 0.05. And holdout 2 has now been spent as well; the next change will need a new set.
 
 Since holdout 2, `run_eval` prints only question ids, never question text, for question files outside the repository, so pasting a run's output no longer exposes the questions.
+
+### Holdout 3
+
+Development questions written in the shape of holdout 2's miss (a number plus a short follow-up, mostly in Chinese) failed 28% of router calls and showed two causes, both in the router template: it called the question "the user's English question", so the model sometimes refused Chinese questions as an unsupported language; and "Final or interim?" was routed as data only, because the data can show the status. The template no longer names a language, and a question about which status or kind a value is now counts as asking for an explanation. Router alone, three runs per question: 22 of 22 development questions, golden 40 of 40, chemical 20 of 20.
+
+Holdout 3 then scored the same as holdout 2: every number, refusal and no-data case right, and two misses, both on the explanation side. One follow-up asked whether a price was final, where the answer could also be read off a zero in the same query, and was routed as numbers only. The other was routed correctly and its SQL was right, but the answer carried no citation. Four new development questions of exactly these two shapes, in English and Chinese, all passed (router three runs each, full pipeline once), so neither miss reproduced; both are recorded as known limitations rather than fixed by guesswork. The report now records, for every citation question, how many passages were cited and which required terms were found, so the next "no citation" failure can be told apart from a missing term without reading the answer.
+
+The honest reading of holdouts 2 and 3 together: the fixes held on two independent sets, and what remains is about one miss in 19 on the explanation side, which a 19-question set cannot pin down further. Holdout 3 has been spent as well.
 
 ### Data source
 
@@ -205,8 +215,8 @@ Dockerfile             demo image (FastAPI + Streamlit); .dockerignore is an all
 
 ## Known limitations and next steps
 
-- **A short follow-up after a number question can still be missed**, as in holdout 2's one miss (a Chinese question). The fix would start with development questions of that shape, including Chinese ones, and need a third holdout to measure.
-- **Chinese questions are not covered by the golden set.** They mostly work in the English NZ pack, but nothing tests that on purpose.
+- **About one explanation-side miss in 19 remains.** In holdout 3, a status follow-up was routed as numbers only and one routed-correctly answer had no citation; neither reproduced on development questions of the same shape. Both look intermittent; pinning them down needs repeated runs or a larger fresh set.
+- **Chinese questions are covered only by development questions**, not by the golden set.
 - **The agent analyst in the NZ pack cannot cite**, and it follows the "no data" and "one row when one is asked" rules only from its prompt; the pipeline enforces them in code.
 - **The deployment is sized for a public demo, not production.** One container runs both processes; the daily limit is counted in memory (the hard limit is the spend-limited key); the key is stored as a Container Apps secret, with keyless access planned.
 

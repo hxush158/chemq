@@ -507,3 +507,51 @@
   question: What was the average price for the Wellington region in August 2026?
   sql: SELECT count(DISTINCT p.node_id) AS k, round(avg(p.price_nzd_per_mwh), 2) AS v FROM mart_current_price p JOIN v_dim_node n ON n.node_id = p.node_id WHERE n.region = 'Wellington (Wellington Electricity)' AND p.trading_date BETWEEN DATE '2026-08-01' AND DATE '2026-08-31'
   notes_must_contain: [unweighted]
+
+# ---------- 开发题 D07–D10（12/31）：复现 holdout3 两道错题的类型（nz-power 只给了类型，没给原题）----------
+# H311 类：排名题 + "某类算不算进去"的追问，路由对了但没有引用（D07 英文、D08 中文）
+# H312 类：问状态，而状态能从同一次查询的数字推出来（临时价发电量 = 0 → 最终价），路由判成纯取数（D09 英文、D10 中文）
+- set: dev
+  id: D07
+  method: mart_daily_generation 在 2026-06-12、island = SI，排除 Battery storage，按 fuel 汇总 generation_kwh，取最大的燃料；解释引用 fuel 约定（电池是储能，不算燃料）
+  week: 6
+  difficulty: medium
+  intent: mixed
+  metrics: [Daily generation]
+  question: Which fuel generated the most electricity in the South Island on 12 June 2026, and does battery storage count in that ranking?
+  assert_type: sql_and_citation
+  sql: SELECT fuel AS k, sum(generation_kwh) AS v FROM mart_daily_generation WHERE island = 'SI' AND trading_date = DATE '2026-06-12' AND fuel <> 'Battery storage' GROUP BY fuel ORDER BY v DESC LIMIT 1
+  must_contain: [[battery, batteries]]
+- set: dev
+  id: D08
+  method: mart_daily_generation 在 2026-07-02、island = NI，排除 Battery storage，按 fuel 汇总 generation_kwh，取前三；解释引用 fuel 约定
+  week: 6
+  difficulty: medium
+  intent: mixed
+  metrics: [Daily generation]
+  question: 2026 年 7 月 2 日北岛发电量最多的三种燃料是哪些？电池储能算进这个排名了吗？
+  assert_type: sql_and_citation
+  sql: SELECT fuel AS k, sum(generation_kwh) AS v FROM mart_daily_generation WHERE island = 'NI' AND trading_date = DATE '2026-07-02' AND fuel <> 'Battery storage' GROUP BY fuel ORDER BY v DESC LIMIT 3
+  must_contain: [[battery, batteries]]
+- set: dev
+  id: D09
+  method: mart_daily_generation_weighted_price 在 2026-08-27、island = NI、fuel = Gas 的 weighted_avg_price；解释引用 price_version（最终价 / 临时价）
+  week: 6
+  difficulty: medium
+  intent: mixed
+  metrics: [Generation-weighted average price]
+  question: What was the generation-weighted average price for North Island gas on 27 August 2026, and was it based on final prices?
+  assert_type: sql_and_citation
+  sql: SELECT weighted_avg_price AS v FROM mart_daily_generation_weighted_price WHERE island = 'NI' AND fuel = 'Gas' AND trading_date = DATE '2026-08-27'
+  must_contain: [final]
+- set: dev
+  id: D10
+  method: mart_daily_generation_weighted_price 在 2026-06-23、island = SI、fuel = Hydro 的 weighted_avg_price；解释引用 price_version
+  week: 6
+  difficulty: medium
+  intent: mixed
+  metrics: [Generation-weighted average price]
+  question: 2026 年 6 月 23 日南岛水电的发电加权平均价是多少？这是按最终价算的吗？
+  assert_type: sql_and_citation
+  sql: SELECT weighted_avg_price AS v FROM mart_daily_generation_weighted_price WHERE island = 'SI' AND fuel = 'Hydro' AND trading_date = DATE '2026-06-23'
+  must_contain: [final]

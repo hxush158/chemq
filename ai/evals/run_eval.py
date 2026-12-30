@@ -394,6 +394,7 @@ def evaluate(
         else:
             waiting.append("sql")
 
+    citation_check: dict | None = None
     if at in ("citation", "sql_and_citation"):
         if week >= DUE_FROM["citation"]:
             text = (result.answer or "") + json.dumps(
@@ -402,6 +403,11 @@ def evaluate(
             cited = bool(result.citations) and contains_all(text, case.get("must_contain", []))
             rep.citation.add(cited)
             due_failed = due_failed or not cited
+            # 12/31 nz-power 建议：引用失败分两种 —— 没引用、缺关键词。报告里记下引用条数和每组关键词是否命中，
+            # 不看回答正文也能分清（holdout3 H311 只能靠猜）。不含题目和回答原文。
+            norm = _normalize(text)
+            citation_check = {"n_citations": len(result.citations),
+                              "must_contain_hits": [_hit(norm, item) for item in case.get("must_contain", [])]}
         else:
             waiting.append("citation")
 
@@ -418,6 +424,7 @@ def evaluate(
         "notes_ok": notes_ok,
         "cost_usd": round(getattr(result, "cost_usd", 0.0), 6),
         "latency_ms": rep.latencies[-1] if rep.latencies else 0,
+        **({"citation_check": citation_check} if citation_check else {}),
     }
 
     if not (ok and intent_ok):
@@ -427,6 +434,7 @@ def evaluate(
             "sql": getattr(result, "sql", None),
             "rows_ok": rows_ok,
             "notes_ok": notes_ok,
+            **({"citation_check": citation_check} if citation_check else {}),
         })
         return "x"
     return "\u25e6" if waiting else "\u2713"    # ◦ = 有断言还没到期；✓ = 本周该过的都过了
@@ -521,7 +529,7 @@ def main() -> int:
 
         if at in ("citation", "sql_and_citation"):
             case_counts["citation"] +=1
-    print(f"领域ID: {domain().id}  当前SQL方言: {settings().sql_dialect} 评测集: {args.case_set} {len(cases)} 题 (week<={args.week})  做法: {args.engine}\n")
+    print(f"领域ID: {domain().id}  当前SQL方言: {settings().sql_dialect} 评测集: {'仓库外文件' if args.file else args.case_set} {len(cases)} 题 (week<={args.week})  做法: {args.engine}\n")
 
     for c in cases:
         try:
@@ -567,7 +575,8 @@ def main() -> int:
     if real_failures:
         print("\n真正未通过（本周该做到却没做到）:")
         for f in real_failures[:10]:
-            shown = ({k: f[k] for k in ("id", "expected_intent", "got_intent") if k in f}
+            shown = ({k: f[k] for k in ("id", "expected_intent", "got_intent", "rows_ok",
+                                        "citation_check") if k in f}
                      if args.file else f)
             print("  -", json.dumps(shown, ensure_ascii=False)[:160])
     elif not rep.errors:

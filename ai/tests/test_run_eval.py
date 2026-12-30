@@ -243,3 +243,24 @@ def test_null_key_matches_the_golden_convention():
     assert rows_match(actual, expected, typed=True)
     assert not rows_match([{"zone": "None", "avg": 12.5}, {"zone": "LSI", "avg": 30.0}],
                           [{"k": "", "v": "12.50"}, {"k": "LSI", "v": "30.00"}], typed=True)
+
+
+@pytest.mark.parametrize("citations, answer, n, hits", [
+    ([], "Battery storage is excluded.", 0, [True, False]),         # 没引用：词在回答里也不算过
+    ([{"doc_id": "D", "title": "t", "chunk_id": 1, "snippet": "s"}], "Hydro ranked first.", 1, [False, False]),
+])
+def test_citation_failures_record_count_and_keyword_hits(monkeypatch, citations, answer, n, hits):
+    """12/31 nz-power 建议（holdout3 H311）：引用失败要分得清"没引用"和"缺关键词"，报告里不带题目和回答原文。"""
+    from chemq import pipeline
+    from chemq.schemas import Citation
+
+    result = SimpleNamespace(intent="mixed", rows=[{"v": 1}], cost_usd=0, answer=answer, notes=[],
+                             citations=[Citation(**c) for c in citations], sql="SELECT 1")
+    monkeypatch.setattr(pipeline, "answer", lambda *args, **kwargs: result)
+    case = {"id": "C1", "question": "q", "intent": "mixed", "assert_type": "sql_and_citation",
+            "expected": [{"v": "1"}], "must_contain": [["battery", "batteries"], "final"]}
+    rep = Report()
+    run_eval.evaluate(case, 6, rep, dry=False)
+    check = rep.failures[0]["citation_check"]
+    assert check == {"n_citations": n, "must_contain_hits": hits}
+    assert rep.cases["C1"]["citation_check"] == check
