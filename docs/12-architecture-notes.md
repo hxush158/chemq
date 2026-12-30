@@ -86,3 +86,10 @@ W4 把这里改成 README 的设计说明和面试稿。
 > 现在模型只回答两个独立的是/否——要不要查数据、要不要解释——每个先摘问题原话做证据，再由代码按固定规则组合成意图。
 > 模型的问题变简单了，判错时也看得出卡在哪一步；组合规则是确定的，改规则就是改几行代码加一个单元测试。
 > 效果靠评测说话：holdout 路由准确率 0.65 → 0.95，剩下的一道错题还是同一类，所以是变好了，不是解决了。
+
+**English version (for interviews)**
+
+> At first, the router asked the model to pick one of five intents in a single step. Questions that asked for a number and then added a short follow-up, like "…and is that a market price?", were often routed as numbers only: the main question was so prominent that the follow-up got lost.
+> So I changed what the model has to decide. It now answers two independent yes/no questions — does this need data, and does it need an explanation — and before each answer it quotes the words in the question that support it. Code then combines the two answers into the intent with fixed rules.
+> Each question the model answers is simpler, and when it gets one wrong, the quoted evidence shows exactly which judgement failed. The combination rules are deterministic, so changing one is a few lines of code and a unit test, not another round of prompt tuning.
+> The evaluation is what tells me it worked: on a fresh holdout set, routing accuracy went from 0.65 to 0.95. The one remaining miss is the same kind of question, so the problem got much smaller, but it isn't gone.

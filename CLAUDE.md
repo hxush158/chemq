@@ -69,4 +69,4 @@
 
 W0–W4 ✅（两引擎、RAG、MCP、Critic、评测）| 原 W5/W6 已被阶段二替代
 
-阶段二（引擎层，见 `docs/10-flagship-plan.md`）：W1 ✅ 领域包 + DuckDB | W2 ✅ Snowflake | W3 ✅ NZ 领域包 + 评估集（golden 3 次平均执行 1.00，holdout 0.79，见 README Evaluation） | W4 ✅ 部署 + 演示（Azure 线上演示、Snowflake 录屏、README 重写；3 分钟视频和 CV 另做）
+阶段二（引擎层，见 `docs/10-flagship-plan.md`）：W1 ✅ 领域包 + DuckDB | W2 ✅ Snowflake | W3 ✅ NZ 领域包 + 评估集（golden 3 次平均执行 1.00，holdout 0.79，见 README Evaluation） | W4 ✅ 部署 + 演示（Azure 线上演示、Snowflake 录屏、README 重写；3 分钟视频和 CV 另做） | W4 之后方向 A 质量 ✅（字典按读者拆分、Router (b)；新 holdout2 路由 0.65 → 0.95，见 docs/10 的 12/22 交接）
