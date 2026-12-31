@@ -180,6 +180,11 @@ ChemQ 重建服务库、重算标准答案后零 diff（N001 不在那 43 行里
 5. 新 holdout：nz-power 出 15–20 题，题型比例和旧的接近，"数字加解释"适当多一些；和旧 holdout 一样隔离存放，只测一次，README 写明旧题和新题各自的来历。
 - 不在 A 里：Agent 的"没有数据"、"问一个答一个"、百分数（继续留在待办）。
 
+**交接（12/31，Waipori 电厂数修正后重建服务库并重新部署）**
+- nz-power `f92bf4c`：stg_generation 把电厂代码统一转小写，mart_daily_generation.plant_count 的 LSI × Hydro 183 行各减 1（总和 16152 → 15969），其他都不变。
+- chemq：make duckdb-serve 重建服务库（快照核对通过，sum(plant_count) = 15969），make golden 零差异，make test 通过，然后 make azure-deploy。
+- 服务库不进 git，镜像标签只能对应代码提交；所以每次换数据都先在这里记一笔再提交，让新镜像有自己的提交号，线上数据版本能从这里查到。
+
 **交接（12/31，holdout3 测完）**
 - holdout3（nz-power 出题，19 题，中文 7 道）冻结在 `c2caf4c` 只测一次：intent 0.95、exec 1.00、refuse 1.00、citation 0.80，n_errors 0。和 holdout2 持平。
 - 两道错题（nz-power 按报告分析，没给原题）：H311 路由对、SQL 对、没有引用；H312 问状态（能从同一查询的 0 推出是最终价）被判成纯取数。
